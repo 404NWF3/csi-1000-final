@@ -1,0 +1,5 @@
+sufe-backtest==0.2.1
+numpy>=1.26
+pandas>=2.0
+pyarrow>=14
+torch>=2.0

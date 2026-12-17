@@ -1,0 +1,14 @@
+{
+  "mode": "quick",
+  "folds": [
+    {
+      "fold": 1,
+      "valid_ic": 0.009225545727820417,
+      "test_start": "2024-11-08",
+      "test_end": "2025-01-01"
+    }
+  ],
+  "final_valid_ic": 0.009225545727820417,
+  "feature_count": 138,
+  "loss": "mean_daily(1 - cross_sectional_pearson_ic)"
+}

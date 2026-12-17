@@ -1,0 +1,71 @@
+\begin{frame}{§3.2\enspace 自监督预训练（一）· 掩码重建机制与设计动机}
+\begin{tikzpicture}[x=1mm,y=1mm,stepbox/.style={minimum height=11mm,inner sep=0pt,align=center,font=\small,fill=PaleBlue,text=Navy}]
+\node[stepbox,minimum width=18mm] (a) at (9,0) {历史序列};
+\node[stepbox,minimum width=32mm] (b) at (39,0) {归一化与不重叠\\分块（$S=P$）};
+\node[stepbox,minimum width=30mm,fill=PaleAmber,text=Ink] (c) at (75,0) {随机遮蔽部分块\\整块置零};
+\node[stepbox,minimum width=21mm] (d) at (105.5,0) {共享编码器};
+\node[stepbox,minimum width=22mm,fill=Navy,text=white] (e) at (132,0) {重建被遮蔽\\的片段};
+\foreach \i/\j in {a/b,b/c,c/d,d/e} \draw[Amber,thick,-Latex] (\i.east)--(\j.west);
+\end{tikzpicture}\par
+\vspace{3mm}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{.35\textwidth}
+\centering\includegraphics[height=51mm,width=\linewidth,keepaspectratio]{figures/fig1b_ssl.png}
+\end{column}
+\begin{column}{.615\textwidth}
+\small
+\tagline{沿用通道独立的 Transformer 编码器}
+将监督模型的未来预测头换成逐块线性重建头。每个位置的隐藏向量 $z_n\in\mathbb R^D$ 恢复为长度为 $P$ 的时间片段。\par
+\vspace{1.2mm}
+{\centering\color{Navy}$\hat p_n=W_r z_n+b_r,\qquad W_r\in\mathbb R^{P\times D}$\par}
+\vspace{2.7mm}
+\tagline{为什么取 $S=P$？}
+若窗口重叠，邻块可能保留被遮住的读数。采用不重叠分块，每个读数只在一块中出现，避免原值泄漏。\par
+\vspace{2.7mm}
+\tagline{为什么整块遮蔽？}
+只缺一个点时，邻近读数往往足以插值。遮住一整段后，模型需要结合前后两侧更远的片段，推断缺失区间的走势和波形。
+\end{column}
+\end{columns}
+\note{沿图 1(c) 从下往上看。回到电表的例子，若相邻窗口各长一小时，每次只滑动半小时，遮住中间一块后它的前后半小时都可能在邻块中找到。令步长等于块长就能排除这种直接复制。
+\par 编码器保留每个位置的输出，所有位置共用一个从 $D$ 维到 $P$ 维的重建头。这里的 $z_n$ 已含上下文，区别于输入向量 $z_n^{(0)}$。
+\par 据 Nie 等（ICLR 2023），图 1(c)、§3.2。}
+\end{frame}
+
+\begin{frame}{§3.2\enspace 自监督预训练（二）· 掩码损失与下游任务适配}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.475\textwidth}
+\tagline{随机遮蔽 40\% 的片段，保留位置}
+\small
+令 $\mathcal M$ 为抽中的片段集合。将这些片段的读数置零，保留所有 token 和可学习的位置编码。\par
+\vspace{2mm}
+{\centering $\displaystyle\tilde p_n=\begin{cases}
+\boldsymbol 0,&n\in\mathcal M,\\
+p_n,&n\notin\mathcal M,
+\end{cases}\quad z_n^{(0)}=W_P\tilde p_n+e_n$\par}
+\vspace{2mm}
+在被遮蔽处，$z_n^{(0)}=e_n$。编码器据此定位缺口，结合前后两侧可见的片段重建波形。
+\end{column}
+\begin{column}{.48\textwidth}
+\tagline{只计算被遮蔽读数的均方误差}
+\small
+对一个通道的历史窗口，用遮蔽前的 $p_n$ 作为目标。可见片段只提供上下文。\par
+\vspace{2mm}
+{\centering $\displaystyle\mathcal L_{\rm mask}=\frac{1}{|\mathcal M|P}
+\sum_{n\in\mathcal M}\lVert\hat p_n-p_n\rVert_2^2$\par}
+\vspace{2mm}
+每块有 $P$ 个读数，分母为被遮蔽的读数总数。例如遮住 2 块，每块 12 个点，就对 24 个平方误差取平均。
+\end{column}
+\end{columns}
+\vspace{3mm}
+\tagline{下游预测使用完整历史，移除重建头，换上未来预测头}
+{\small
+\entry{线性探测（Linear Probing）}{冻结编码器，只训练线性预测头，检验已有表征能否直接预测未来。}
+\vspace{1mm}
+\entry{端到端微调（End-to-End Fine-tuning）}{先训练预测头，再联合更新编码器和预测头，评估适配后的性能。}}
+\vspace{2.5mm}
+\callout{\textbf{跨数据集迁移}\enspace 各通道独立使用同一套编码器权重，因此源数据集与目标数据集的通道数可以不同。}
+\note{前面的五块电表示例只遮住一块。按论文默认的 40\% 遮蔽比例，五块中抽取两块。每块有 12 个归一化读数，损失仅统计这 24 个目标。训练时同时更新编码器与重建头。
+\par 下游预测时用完整的历史推断未来。线性探测衡量已有表征的直接预测能力。微调先让新头适应已有表征，再让编码器随预测目标一起更新。后面表 4 比较同一数据集上的结果，表 5 检验跨数据集迁移。
+\par 据 Nie 等（ICLR 2023），§3.2、§4.2、表 4--5。}
+\end{frame}
+

@@ -1,0 +1,13 @@
+{
+  "data_root": "/newdata/data/sufe_ai_quant_lab/csi1000_course_v1/data",
+  "sequence_length": 20,
+  "d_model": 64,
+  "nhead": 4,
+  "num_layers": 2,
+  "dim_feedforward": 128,
+  "dropout": 0.1,
+  "epochs": 10,
+  "lr": 0.0001,
+  "seed": 42,
+  "device": "auto"
+}

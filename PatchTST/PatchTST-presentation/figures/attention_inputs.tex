@@ -1,0 +1,76 @@
+% Included by the opening content frame. Both panels use the same 32 observations.
+\begin{tikzpicture}[
+  x=1mm, y=-1mm, every node/.style={inner sep=0pt,outer sep=0pt,text=Ink},
+  heading/.style={anchor=west,font=\fontsize{11.7}{13}\selectfont\bfseries,text=Navy},
+  description/.style={anchor=west,font=\fontsize{8.7}{10}\selectfont},
+  small label/.style={font=\fontsize{7.8}{9}\selectfont,text=Muted},
+  axis label/.style={font=\fontsize{6.8}{8}\selectfont,text=Muted},
+  result label/.style={font=\fontsize{8.1}{9.1}\selectfont\bfseries,text=Navy},
+  embedding/.style={rounded corners=.65mm,minimum width=6.5mm,minimum height=5.2mm,
+    draw=Rule,fill=Cool,font=\fontsize{8.7}{10}\selectfont},
+  signal/.style={Slate!70!white,line width=.58pt,line join=round,line cap=round},
+  record samples/.style={variable=\t,samples at={0,...,31},mark=*,mark size=.28mm},
+  declare function={
+    samplex(\t)=10.7+1.66*\t;
+    temp(\t)=15.8-1.85*sin(15*\t-35)-.88*sin(40*\t+12)-.43*cos(75*\t+8);
+    humid(\t)=24.0+1.70*sin(17*\t+25)+.82*sin(38*\t-8)+.40*cos(71*\t);
+  }]
+  \path[use as bounding box] (0,0) rectangle (143.7,46.5);
+  \draw[Rule,line width=.45pt] (71.9,.4) -- (71.9,46);
+
+  \newcommand{\weathertraces}{%
+    \node[small label,anchor=west] at (0,15.8) {气温};
+    \node[small label,anchor=west] at (0,24) {湿度};
+    \draw[signal] plot[record samples] ({samplex(\t)},{temp(\t)});
+    \draw[signal] plot[record samples] ({samplex(\t)},{humid(\t)});
+    \draw[Rule,line width=.45pt] (10,28.4) -- (63.6,28.4);
+    \node[axis label,anchor=west] at (0,30.1) {时间步};
+    \foreach \step in {1,9,24,32}{
+      \draw[Rule] ({samplex(\step-1)},28.4) -- ++(0,.7);
+      \node[axis label] at ({samplex(\step-1)},30.8) {\step};
+    }
+    \node[axis label] at (66.3,28.4) {$\cdots$};
+  }
+  \newcommand{\scorematrix}[3]{%
+    \draw[-{Stealth[length=1.6mm]},Muted,line width=.55pt] (33.1,42.4) -- (45.6,42.4);
+    \node[small label] at (39.2,39.2) {$QK^{\mathsf T}$};
+    \node[result label] at (57.7,36.2) {#1};
+    \node[font=\fontsize{12.5}{14}\selectfont\bfseries,text=#3] at (57.7,42.3) {#2};
+  }
+
+  \begin{scope}
+    \node[heading] at (0,2.2) {Point-wise Transformer};
+    \node[description] at (0,7.7) {把同一时刻的气温和湿度嵌入一个 token};
+    \draw[rounded corners=.65mm,draw=Slate,fill=PaleBlue,line width=.6pt]
+      ({samplex(8)-1.42},11.3) rectangle ({samplex(8)+1.42},27.4);
+    \weathertraces
+    \foreach \level in {temp,humid}{
+      \filldraw[draw=white,fill=Slate,line width=.4pt]
+        ({samplex(8)},{\level(8)}) circle[radius=.75mm];
+    }
+    \node[result label,anchor=west] at (0,36.2) {336 个时刻 token};
+    \node[embedding] at (3.6,42.4) {$e_1$};
+    \node[small label] at (9.2,42.4) {$\cdots$};
+    \node[embedding,draw=Slate,fill=PaleBlue] at (15.0,42.4) {$e_9$};
+    \node[small label] at (20.8,42.4) {$\cdots$};
+    \node[embedding,minimum width=8.2mm] at (27.5,42.4) {$e_{336}$};
+    \scorematrix{时刻间注意力}{$336\times336$}{Navy}
+  \end{scope}
+
+  \begin{scope}[xshift=75mm]
+    \node[heading] at (0,2.2) {PatchTST};
+    \node[description] at (0,7.7) {同一通道连续 16 步组成一个 token，步长为 8};
+    \draw[rounded corners=.65mm,draw=Amber,fill=PaleAmber,line width=.6pt]
+      ({samplex(8)-.82},11.3) rectangle ({samplex(23)+.82},20.0);
+    \weathertraces
+    \draw[Amber!83!Ink,line width=.88pt,line join=round]
+      plot[variable=\t,samples at={8,...,23},mark=*,mark size=.42mm]
+      ({samplex(\t)},{temp(\t)});
+    \node[result label,anchor=west] at (0,36.2) {每通道 42 个片段 token};
+    \node[embedding] at (3.6,42.4) {$e_1$};
+    \node[embedding,draw=Amber,fill=PaleAmber] at (12.0,42.4) {$e_2$};
+    \node[small label] at (19.3,42.4) {$\cdots$};
+    \node[embedding,minimum width=7.6mm] at (26.7,42.4) {$e_{42}$};
+    \scorematrix{片段间注意力}{$42\times42$}{Amber!68!Ink}
+  \end{scope}
+\end{tikzpicture}%

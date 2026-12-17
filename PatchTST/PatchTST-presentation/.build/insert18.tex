@@ -1,0 +1,42 @@
+\begingroup
+% Keep all four diagnostics and their recommendation strips on the same grid.
+\newcommand{\stockcard}[5]{%
+  \begin{minipage}{70.7mm}%
+    \setlength{\fboxsep}{0pt}%
+    \colorbox{Cool}{\hspace{2mm}\begin{minipage}[c][20.5mm][c]{66.7mm}
+      \raggedright
+      {\fontsize{8.4}{10}\selectfont\bfseries\color{Navy}\strut #3\par}
+      \vspace{.7mm}
+      {\fontsize{7}{9.4}\selectfont\color{Ink}\strut #4\strut\par}
+    \end{minipage}\hspace{2mm}}\par\nointerlineskip
+    \colorbox{#1}{\makebox[70.7mm][l]{\hspace{1.6mm}%
+      \fontsize{6.35}{8}\selectfont\color{Navy}\rule[-2mm]{0pt}{5.7mm}%
+      \textcolor{#2}{$\boldsymbol{\rightarrow}$}\,#5}}%
+  \end{minipage}%
+}
+\newcommand{\stockvalue}[1]{\textcolor{Amber}{\textbf{#1}}}
+\begin{frame}{反思与延伸 · PatchTST 应用于多因子选股的局限与改进}
+\lead{\fontsize{7.6}{10}\selectfont 从低维长程预测转向高维短期截面选股（多因子 $C\ge 100$、$H/L<1$）时，PatchTST 暴露出四类结构与工程缺陷。}
+\stockcard{PaleBlue}{Slate}{高维跨因子缺失与读出头秩-1 瓶颈}{%
+  通道独立（CI）忽略因子交互。共享展平头后接线性汇总时，读出权重的秩至多为 1。TimeRecipe 中，iTransformer 对通道独立分块模型的胜场为\\
+  高维 $C\ge138$ 组 \stockvalue{20/20}，短期 $H/L<1$ 组 \stockvalue{17/17}。%
+}{引入跨因子晚融合 / 高秩读出头 / iTransformer 或市场状态门控（MASTER）}%
+\hfill
+\stockcard{PaleBlue}{Slate}{实例归一化（IN）抹除绝对因子水平}{%
+  RevIN 逐窗口减去均值、除以标准差，缓解分布漂移。若两只股票的因子轨迹仅相差一个常数，标准化后就会完全重合。模型可能因此丢失\textbf{\color{Navy}绝对水平与截面分位}中的 Alpha 信号。%
+}{按任务消融关闭 IN，或增加“IN + 绝对水平旁路”保留窗口统计量}\par
+\vspace{2.4mm}
+\stockcard{PaleAmber}{Amber}{短窗口分块退化与末端填充陷阱}{%
+  回看 $L\in\{10,20,40,60\}$ 个交易日时，分块压缩收益有限。若 $P=S$ 且 $P$ 整除 $L$，\texttt{padding='end'} 会多生成一个\textbf{\color{Navy}纯末值复制块}，制造虚假平直走势。逐股 MSE 也无法直接衡量截面排序。%
+}{按交易周期重设 $(L,P,S)$ 并关闭冗余填充，改用截面 IC 排序损失}%
+\hfill
+\stockcard{PaleAmber}{Amber}{官方源码 3 处隐蔽缺陷（本地 PyTorch 复现）}{%
+  \texttt{norm} 漏传，默认用 BatchNorm。8 股整批与分两批各 4 股的最大分差为 \stockvalue{0.06993}。\\
+  编码器未收到 \texttt{attn\_mask}，因果掩码下首层上三角注意力仍达 \stockvalue{0.1853}。\texttt{pre\_norm=True} 将残差改为 $n(x)+F(n(x))$。%
+}{修补传参并改用批次无关的 Post-LN / 真 Pre-LN（分差降至 $4.47\times10^{-8}$）}
+\note{同一天给股票排序，既要看因子之间怎样配合，也要看一只股票在同业中处于什么位置。CI 让各因子各自编码。若每个因子共用同一个标量读出向量，再线性加权，权重矩阵就是两个向量的外积，秩至多为 1。TimeRecipe 的胜场来自预测基准，选股效果还要用截面 IC 检验。
+\par 例如两只股票的估值走势相同，但一家始终更贵。RevIN 可能让编码器看不到这个差异。再看分块，20 天按 5 天一块本来正好 4 块，末端填充又把最后一天复制成第 5 块。
+\par 审计 \texttt{PatchTST\_backbone.py} 时发现，指定的归一化方式没有传下去，实际用了 BN。当 BN 使用当前批次统计量时，同一只股票和谁一起算就会影响得分。把同样 8 只股票拆成两批，最大分差达到 0.06993，得分接近的股票可能交换名次。修正传参并使用 LayerNorm 后，分差降至 $4.47\times10^{-8}$。因此比较选股效果前，先固定输入、改变分批方式，检查逐股得分是否一致。}
+\end{frame}
+\endgroup
+

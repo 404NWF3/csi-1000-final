@@ -1,0 +1,103 @@
+\newcommand{\trainingflow}[4]{%
+  \begin{beamercolorbox}[wd=\linewidth,sep=1.6mm]{callout}
+  \fontsize{8.4}{10}\selectfont\ttfamily
+  #1\hfill$\rightarrow$\hfill{\color{Slate}\bfseries #2}\hfill$\rightarrow$\hfill
+  #3\hfill$\rightarrow$\hfill{\color{Amber}\bfseries #4}
+  \end{beamercolorbox}}
+\begin{frame}[fragile]{核心代码（三）· 自监督预训练（patchtst\_pretrain.py）}
+\trainingflow{PatchTST\_self\_supervised/patchtst\_pretrain.py}{PatchMaskCB}{PretrainHead}{.pth}
+\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.477\textwidth}
+\tagline{装配模型与回调（默认参数）}
+\begin{lstlisting}[style=patchpython]
+model = PatchTST(..., shared_embedding=True,
+                 head_type='pretrain')
+cbs = [RevInCB(dls.vars, denorm=False),
+       PatchMaskCB(patch_len=12, stride=12,
+                   mask_ratio=0.4),
+       SaveModelCB(monitor='valid_loss', ...)]
+
+learn = Learner(dls, model, loss_func,
+                lr=lr, cbs=cbs)
+learn.fit_one_cycle(
+    n_epochs=args.n_epochs_pretrain, lr_max=lr)
+\end{lstlisting}
+\end{column}
+\begin{column}{.502\textwidth}
+\tagline{掩码与损失\quad\texttt{src/callback/patch\_mask.py}}
+\begin{lstlisting}[style=patchpython]
+def patch_masking(self):
+    xb_patch, _ = create_patch(
+        self.xb, self.patch_len, self.stride)
+    xb_mask, _, self.mask, _ = random_masking(
+        xb_patch, self.mask_ratio)
+    self.mask = self.mask.bool()
+    self.learner.xb = xb_mask
+    self.learner.yb = xb_patch
+def _loss(self, preds, target):
+    loss = ((preds - target) ** 2).mean(dim=-1)
+    return (loss * self.mask).sum() / self.mask.sum()
+\end{lstlisting}
+\end{column}
+\end{columns}
+\vspace{1.8mm}
+\fontsize{8.5}{11}\selectfont
+\entry{逐块重建}{\texttt{PretrainHead} 用 \texttt{Linear(D, P)} 将每个 token 还原为 $P$ 个读数，输出 $[B,N,C,P]$。}
+\entry{误差尺度}{\texttt{denorm=False} 让模型直接在归一化空间计算 MSE，只对被遮挡的片段取平均。}
+\vspace{1.6mm}
+\callout[warmcallout]{\fontsize{8.5}{11}\selectfont
+\textbf{复用编码器}\enspace \texttt{PatchMaskCB} 在 \texttt{before\_fit} 中替换 \texttt{loss\_func}，在每次 \texttt{before\_forward} 时随机遮挡片段。输入 \texttt{xb} 的遮挡位置置零，目标 \texttt{yb} 保留完整片段。}
+\note{先看右栏的两次赋值。同一个片段，输入端看到的是零，目标端保留真实值。损失先在片段内部取平均，再除以掩码选中的片段数。左栏按验证损失保存权重，下一页只取其中的主干参数。
+\par 节选自 \texttt{patchtst\_pretrain.py}、\texttt{src/callback/patch\_mask.py} 与 \texttt{src/models/patchTST.py}。合并了模型构造与训练入口，代入脚本默认值。}
+\end{frame}
+
+\begin{frame}[fragile]{核心代码（四）· 权重迁移与微调（patchtst\_finetune.py）}
+\trainingflow{PatchTST\_self\_supervised/patchtst\_finetune.py}{.pth}{transfer\_weights}{PredictionHead}
+\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.477\textwidth}
+\tagline{换成预测头，选择一种训练方式}
+\begin{lstlisting}[style=patchpython]
+model = get_model(dls.vars, args,
+                  head_type='prediction')
+model = transfer_weights(
+    args.pretrained_model, model)
+cbs = [RevInCB(dls.vars, denorm=True),
+       PatchCB(patch_len=12, stride=12), ...]
+
+n_epochs = args.n_epochs_finetune
+learn.linear_probe(n_epochs, base_lr=lr)
+# or
+learn.fine_tune(n_epochs, base_lr=lr,
+                freeze_epochs=10)
+\end{lstlisting}
+\end{column}
+\begin{column}{.502\textwidth}
+\tagline{筛选权重与分阶段训练\quad\texttt{src/learner.py}}
+\begin{lstlisting}[style=patchpython]
+for name, param in model.state_dict().items():
+    if exclude_head and 'head' in name: continue
+    if name in new_state_dict:
+        input_param = new_state_dict[name]
+        if input_param.shape == param.shape:
+            param.copy_(input_param)
+
+# fine_tune()
+self.freeze()
+self.fit_one_cycle(freeze_epochs, lr_max=base_lr)
+self.unfreeze()
+self.fit_one_cycle(n_epochs, lr_max=base_lr/2)
+\end{lstlisting}
+\end{column}
+\end{columns}
+\vspace{1.6mm}
+\fontsize{8.5}{11}\selectfont
+\entry{为什么能跨数据集？}{默认 \texttt{exclude\_head=True} 跳过重建头。\texttt{shared\_embedding=True} 让各通道共享投影和编码器，主干参数形状与 $C$ 无关。其余配置匹配时，Electricity（321 通道）的权重可迁移到 Weather（21）或 ETT（7）。}
+\vspace{1.5mm}
+\callout[warmcallout]{\fontsize{8.5}{11}\selectfont
+\textbf{为什么先冻结？}\enspace 线性探测只训练新预测头。两阶段微调先单独训练预测头 10 轮，避免随机初始化的预测头在早期扰动编码器，再解冻全网，将峰值学习率减半。}
+\note{先看右栏，默认跳过名称中含 head 的参数，其余参数也要同名且形状一致。换数据集可以改变通道数，但改变片段长度会影响输入投影。左栏是两个独立入口，线性探测始终冻结主干，微调才会解冻。预测时恢复原始量纲。
+\par 据 \texttt{patchtst\_finetune.py} 与 \texttt{src/learner.py} 节选。两种入口共用的训练器初始化、日志与调度参数已省略，轮数简写为 \texttt{n\_epochs}。}
+\end{frame}
+

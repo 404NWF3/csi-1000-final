@@ -1,0 +1,162 @@
+\begin{frame}{Patching 实际操作 · 用连续时间片段构造 Token}
+\lead{对单个变量的历史序列 $x^{(i)}=(x_1,\ldots,x_L)\in\mathbb R^{1\times L}$，用长度为 $P$ 的窗口每次向右滑动 $S$ 步。}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.49\textwidth}
+\tagline{滑动取窗与一维卷积类似}
+\begin{tikzpicture}[x=2.06mm,y=1mm,font=\scriptsize,inner sep=1pt]
+  \draw[Muted,-Latex] (0,17)--(33,17);
+  \foreach \k in {0,8,16,24,32}{
+    \draw[Rule,dashed] (\k,17)--(\k,0);
+    \draw[Muted] (\k,17)--(\k,17.7);
+  }
+  \foreach \k/\lab in {0/1,8/9,16/17,24/25,32/33}
+    \node[above,Muted] at (\k,18) {\lab};
+  \foreach \k/\y/\col/\bg/\lab in {0/11/Slate/PaleBlue/1--16,8/5.5/Amber/PaleAmber/9--24,16/0/Slate/PaleBlue/17--32}{
+    \draw[draw=\col,fill=\bg] (\k,\y) rectangle ++(16,4.6);
+    \node[Navy] at (\k+8,\y+2.3) {第 \lab\ 个时间点};
+  }
+  \draw[Amber,<->] (0,7.8)--node[fill=white,text=Ink] {$S=8$} (8,7.8);
+\end{tikzpicture}\par
+{\small 每块含 16 个点，相邻两块重叠 8 个点。\par}
+\end{column}
+\begin{column}{.47\textwidth}
+\tagline{两种有监督配置}
+{\small
+\renewcommand{\arraystretch}{1.27}
+\begin{tabularx}{\linewidth}{@{}Yrrrr@{}}
+\toprule
+\textbf{模型} & $L$ & $P$ & $S$ & $N$\\
+\midrule
+PatchTST/64 & 512 & 16 & 8 & 64\\
+PatchTST/42 & 336 & 16 & 8 & 42\\
+\bottomrule
+\end{tabularx}\par}
+\vspace{1mm}
+{\small 模型名中的数字表示每个通道的片段数 $N$。预测步数 $T$ 另行设定。\par}
+\end{column}
+\end{columns}
+\vspace{3.5mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.49\textwidth}
+\tagline{末尾重复 $S$ 个 $x_L$，按列排列各片段}
+{\small $\displaystyle N=\left\lfloor\frac{L-P}{S}\right\rfloor+2,\quad
+ x_p^{(i)}=[p_1,\ldots,p_N]\in\mathbb R^{P\times N}$\par}
+\end{column}
+\begin{column}{.47\textwidth}
+\tagline{每个片段投影为一个带位置的 token}
+{\small $z_n^{(0)}=W_Pp_n+e_n,\quad W_P\in\mathbb R^{D\times P}$\par
+$W_P$ 将 $p_n\in\mathbb R^P$ 映射到 $D$ 维隐藏空间。可学习向量 $e_n$ 标记第 $n$ 块的位置。\par}
+\end{column}
+\end{columns}
+\note{先看图中前两行。第一个窗口从第 1 点开始，第二个从第 9 点开始，两块都包含第 9 到第 16 点。按同样的步长继续右移。
+\par 在 512 个读数后复制 8 次末值，最后一个窗口从第 505 点开始，包含最后 8 个实测值和 8 个填充值。窗口数为 $\lfloor(L+S-P)/S\rfloor+1$。上标 $(0)$ 表示进入编码器之前的向量。
+\par 据 Nie 等（ICLR 2023），§3.1、§4.1。}
+\end{frame}
+
+\begin{frame}{为什么要做 Patching？· 局部语义与复杂度缩减}
+\lead{同样是 512 个历史读数，PatchTST/64 让每个注意力头比较 64 个片段。}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.475\textwidth}
+\tagline{连续片段能表达局部变化}
+\small
+单个读数很难像一个词那样表达完整含义。相同的用电量，可能出现在上升段，也可能出现在回落段。\par
+\vspace{2mm}
+ViT 把相邻像素组成图像块。PatchTST 把相邻读数组成片段，让一个 token 同时表示局部趋势、斜率和波形。\par
+\vspace{2mm}
+块长 $P$ 决定局部感受野。合适的长度取决于数据的变化尺度，论文在上述两种配置中固定 $P=16$。
+\end{column}
+\begin{column}{.485\textwidth}
+\tagline{每个通道、每个头的注意力矩阵更小}
+{\small
+\renewcommand{\arraystretch}{1.26}
+\begin{tabularx}{\linewidth}{@{}Ycc@{}}
+\toprule
+输入单位 & 矩阵大小 & 计算与存储量级\\
+\midrule
+时间点 & $L\times L$ & $O(L^2)$\\
+连续片段 & $N\times N$ & $O(N^2)$\\
+\bottomrule
+\end{tabularx}\par
+\vspace{1.5mm}
+通道组织方式相同时，若 $L$ 足够大，$N\approx L/S$。注意力矩阵的元素数之比为\par
+\vspace{1.5mm}
+{\centering $\displaystyle\frac{N^2}{L^2}\approx\frac{1}{S^2},\qquad
+\textcolor{Amber}{\frac{64^2}{512^2}=\frac{1}{64}}\quad(S=8)$\par}}
+\end{column}
+\end{columns}
+\vspace{4mm}
+\begin{tikzpicture}[x=1mm,y=1mm,box/.style={fill=PaleBlue,text=Navy,font=\small\bfseries,minimum height=9mm,inner sep=0pt}]
+\node[box,minimum width=29mm] (a) at (14.5,0) {分块减少 token};
+\node[box,minimum width=30mm] (b) at (50,0) {降低注意力开销};
+\node[box,minimum width=26mm] (c) at (84,0) {扩大历史覆盖};
+\node[box,fill=Navy,text=white,minimum width=40mm] (d) at (123,0) {利用更长范围的时间信息};
+\foreach \i/\j in {a/b,b/c,c/d} \draw[Amber,thick,-Latex] (\i.east)--(\j.west);
+\end{tikzpicture}
+\note{同一个数值无法说明用电量在上升还是下降。一段连续记录能提供方向和变化快慢。对固定的头维度，注意力分数矩阵从 262144 个元素缩减到 4096 个。这个比例只描述注意力矩阵，不能直接换算成整个模型的加速倍数。节省的预算可以用于覆盖更多历史周期。
+\par 据 Nie 等（ICLR 2023），§3.1、§4.3。}
+\end{frame}
+
+\begin{frame}{Channel-Independence 实际操作与整体架构}
+{\centering
+\includegraphics[width=\linewidth,height=29mm,keepaspectratio]{figures/fig1a_arch.png}\par
+{\scriptsize\color{Muted}\textbf{\color{Navy}超参}\enspace 默认 3 层，$H=16,\ D=128,\ F=256$。ILI、ETTh1 和 ETTh2 取 $H=4,\ D=16,\ F=128$。\par}}
+\vspace{2.5mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.48\textwidth}
+\tagline{分块投影后，把变量轴并入批次轴}
+\small
+输入 $X\in\mathbb R^{B\times L\times C}$，通道数 $C$ 即论文的 $M$。逐通道分块并投影，得到 $Z\in\mathbb R^{B\times C\times N\times D}$。\par
+\vspace{1.5mm}
+{\centering\color{Navy}$[B,C,N,D]\longrightarrow[B\cdot C,N,D]$\par}
+\vspace{1.5mm}
+编码器每批处理 $B\cdot C$ 条序列。自注意力沿 $N$ 个片段计算，每个 token 有 $D$ 个特征。
+\end{column}
+\begin{column}{.48\textwidth}
+\tagline{共享嵌入和编码器参数 $\Theta$，逐通道计算}
+\small
+对一个样本的通道 $c$，第 $h$ 个头只比较该通道的历史片段，得到 $N\times N$ 的时间注意力矩阵。\par
+\vspace{1mm}
+{\centering $\displaystyle A_h^{(c)}=\operatorname{softmax}_{\rm row}\!\left(
+\frac{Q_h^{(c)}(K_h^{(c)})^\top}{\sqrt{d_k}}\right)$\par}
+\vspace{1mm}
+预测头为每条序列输出 $T$ 步预测值，再按样本和通道恢复为 $[B,C,T]$。
+\end{column}
+\end{columns}
+\note{图 1(a) 中每条线可以看成一户电表的历史。若一批有 32 个样本、每个样本有 7 个变量，编码器就并行处理 224 条单变量序列。注意力沿每条序列内部的片段轴计算。$d_k$ 是单头的键维度，$D$ 是模型的隐藏维度，对应代码中的 d\_model。
+\par 右侧 Concatenate 只把各路结果按通道排列。图中每个样本的结果为 $M\times T$。
+\par 据 Nie 等（ICLR 2023），图 1(a)、§3.1、附录 A.1.4--A.1.5。}
+\end{frame}
+
+\begin{frame}{为什么要做 Channel-Independence？· 数学机制与三大原因}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.49\textwidth}
+\tagline{1\quad 各变量可以关注不同的历史片段}
+\small
+各通道共用 $W_h^Q,W_h^K,W_h^V$。将通道 $c$ 的输入 $Z^{(c)}\in\mathbb R^{N\times D}$ 代入注意力公式，得到\par
+\vspace{2mm}
+{\centering\footnotesize $\displaystyle A_h^{(c)}=\operatorname{softmax}_{\rm row}\!\left(
+\frac{Z^{(c)}W_h^Q(W_h^K)^\top(Z^{(c)})^\top}{\sqrt{d_k}}\right)$\par}
+\vspace{2mm}
+权重随 $Z^{(c)}$ 变化。一户临时开空调产生的尖峰，不会直接进入另一户的注意力计算。
+\end{column}
+\begin{column}{.475\textwidth}
+\tagline{2\quad 多条序列共同学习可复用的规律}
+\small
+每批 $B$ 个样本提供 $B\cdot C$ 条序列。各通道的损失和梯度共同决定共享参数的更新。\par
+\vspace{1mm}
+{\centering $\displaystyle\begin{aligned}
+\mathcal L(\Theta)&=\frac1C\sum_{c=1}^C\mathcal L^{(c)}(\Theta),\\
+\nabla_\Theta\mathcal L&=\frac1C\sum_{c=1}^C\nabla_\Theta\mathcal L^{(c)}.
+\end{aligned}$\par}
+\vspace{1mm}
+模型能从多户用电记录中学习共同的周期和趋势。
+\end{column}
+\end{columns}
+\vspace{3mm}
+\callout{\textbf{3\quad 减少对跨变量关系的估计，缓解过拟合}\par
+Channel-Mixing 将 $x_t\in\mathbb R^C$ 投影成一个 token $u_t=W_{\rm mix}x_t+b$。单路噪声可扩散到多个特征，模型还要同时学习时间依赖和变量间的耦合。CI 只拟合各路的时间关系，在 Weather 上用较少数据就达到较低误差（Fig. 7）。若需利用变量间的联系，可在编码后加入融合层。}
+\note{把 $Q$ 和 $K$ 展开可见，共享投影矩阵并不要求各户的注意力图相同。值矩阵 $V$ 参与加权汇总。每条序列都对同一套权重贡献梯度，$B\cdot C$ 只统计序列条数，通道间仍可能相关。
+\par 在逐点混合的例子中，$W_{\rm mix}\in\mathbb R^{D\times C}$ 有 $DC$ 个权重。变量越多，输入投影参数越多，允许拟合的变量组合也越多。CI 的片段投影有 $DP$ 个权重，数量与通道数无关。Weather 实验中混合模型的测试误差较早回升。
+\par 据 Nie 等（ICLR 2023），图 6、图 7、附录 A.7。}
+\end{frame}
+

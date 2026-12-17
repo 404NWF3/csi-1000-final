@@ -1,0 +1,42 @@
+\begin{frame}{从 PatchTST 出发：时序自监督与 Pretrained TS Model}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.32\textwidth}
+\tagline{掩码重建与预测}
+\fontsize{8.5}{11}\selectfont
+借鉴 BERT 和 MAE，模型先补全被遮挡的历史片段，再换头预测另一数据集的未来值。
+\end{column}
+\begin{column}{.32\textwidth}
+\tagline{通道独立与权重复用}
+\fontsize{8.5}{11}\selectfont
+混合通道的输入层常把 $C$ 固定在权重中。逐通道编码让不同数量的变量共用同一套参数。
+\end{column}
+\begin{column}{.32\textwidth}
+\tagline{统一的 Patch Token}
+\fontsize{8.5}{11}\selectfont
+每段连续波形映射为一个向量。标准 Transformer 因而可以用相同的输入格式处理多领域序列。
+\end{column}
+\end{columns}
+\vspace{3mm}
+{\fontsize{8.4}{10.4}\selectfont
+\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\linewidth}{@{}P{36mm}P{51mm}Y@{}}
+\toprule
+\textbf{\color{Navy}模型与出处} & \textbf{\color{Navy}架构与预训练方式} & \textbf{\color{Navy}跨数据集应用} \\
+\midrule
+\rowcolor{PaleBlue}\textbf{PatchTST} (ICLR 2023) & 通道独立的编码器重建掩码片段 & 单源预训练，固定 $P$，目标域需训练预测头 \\
+\textbf{MOMENT} (ICML 2024) & 通道独立编码，保留掩码重建任务 & 在多领域语料 Time Series Pile 上预训练 \\
+\rowcolor{Cool}\textbf{TimesFM} (ICML 2024) & 纯解码器逐通道自回归预测下一片段 & 无需在目标数据集上训练即可预测 \\
+\textbf{Moirai} (ICML 2024) & 多尺度分块与 Any-variate Attention & 适配不同采样频率，学习跨变量依赖 \\
+\rowcolor{Cool}\textbf{Chronos} (TMLR 2024) & 缩放并量化数值，构建离散词表 & 用语言模型架构做零样本概率预测 \\
+\bottomrule
+\end{tabularx}\par}
+\vspace{2mm}
+\callout{\textbf{PatchTST 为时序基础模型铺路。}通过 Patch Token 和通道独立编码，模型可以把预训练学到的表示迁移到新数据集。}
+\note{TS2Vec 和 TS-TCC 通过对比学习提取表征。这里关注一个更具体的问题，能否用电力数据学到的表示预测气象？PatchTST 先重建再迁移，目标域仍需训练预测头。TimesFM 进一步尝试直接预测。Chronos 则把单个数值量化为词表索引，与连续片段向量不同。
+\par 论文见 PatchTST §4.2、
+\href{https://proceedings.mlr.press/v235/goswami24a.html}{MOMENT}、
+\href{https://proceedings.mlr.press/v235/das24c.html}{TimesFM}、
+\href{https://proceedings.mlr.press/v235/woo24a.html}{Moirai} 和
+\href{https://www.amazon.science/publications/chronos-learning-the-language-of-time-series}{Chronos}。}
+\end{frame}
+

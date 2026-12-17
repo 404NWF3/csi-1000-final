@@ -1,0 +1,1045 @@
+% !TEX program = xelatex
+\documentclass[aspectratio=169,10pt,xcolor=table]{beamer}
+\usepackage[UTF8,fontset=none,scheme=plain]{ctex}
+\usepackage{booktabs,tabularx,array,amsmath,tikz}
+\usepackage{listings}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\setsansfont{Helvetica Neue}
+\setmonofont{Menlo}[Scale=0.82]
+\setCJKmainfont[BoldFont={Hiragino Sans GB W6}]{Hiragino Sans GB W3}
+\setCJKsansfont[BoldFont={Hiragino Sans GB W6}]{Hiragino Sans GB W3}
+\setCJKmonofont[BoldFont={Hiragino Sans GB W6}]{Hiragino Sans GB W3}
+
+\definecolor{Navy}{HTML}{1B365D}
+\definecolor{Slate}{HTML}{3B6E8C}
+\definecolor{Amber}{HTML}{D96B27}
+\definecolor{Cool}{HTML}{F4F6F9}
+\definecolor{Ink}{HTML}{223146}
+\definecolor{Muted}{HTML}{4F6176}
+\definecolor{Rule}{HTML}{D5DEE8}
+\definecolor{PaleBlue}{HTML}{EAF2F7}
+\definecolor{PaleAmber}{HTML}{FDF0E6}
+
+\lstdefinestyle{patchpython}{
+  language=Python,
+  basicstyle=\ttfamily\fontsize{7.4}{8.0}\selectfont\color{Ink},
+  keywordstyle=\color{Navy}\bfseries,
+  commentstyle=\color{Muted}\itshape,
+  stringstyle=\color{Amber},
+  literate=*{0}{{{\color{Amber}0}}}1 {1}{{{\color{Amber}1}}}1
+            {2}{{{\color{Amber}2}}}1 {3}{{{\color{Amber}3}}}1
+            {4}{{{\color{Amber}4}}}1 {5}{{{\color{Amber}5}}}1
+            {6}{{{\color{Amber}6}}}1 {7}{{{\color{Amber}7}}}1
+            {8}{{{\color{Amber}8}}}1 {9}{{{\color{Amber}9}}}1,
+  backgroundcolor=\color{Cool},frame=single,rulecolor=\color{Rule},
+  framerule=.35pt,framesep=1mm,xleftmargin=1.2mm,xrightmargin=1.2mm,
+  aboveskip=1.3mm,belowskip=1.3mm,
+  showstringspaces=false,columns=flexible,keepspaces=true,tabsize=4
+}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{blocks}[default]
+\setbeamersize{text margin left=8mm,text margin right=8mm}
+\setbeamercolor{normal text}{fg=Ink,bg=white}
+\setbeamercolor{frametitle}{fg=white,bg=Navy}
+\setbeamercolor{title rule}{bg=Slate}
+\setbeamercolor{footline}{fg=Muted,bg=white}
+\setbeamercolor{panel}{fg=Ink,bg=Cool}
+\setbeamercolor{callout}{fg=Navy,bg=PaleBlue}
+\setbeamercolor{warmcallout}{fg=Ink,bg=PaleAmber}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth,ht=7.1mm,dp=3.6mm,leftskip=8mm]{frametitle}
+    \usebeamerfont{frametitle}\insertframetitle
+  \end{beamercolorbox}%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth,ht=.7pt,dp=0pt]{title rule}\end{beamercolorbox}%
+}
+\setbeamertemplate{footline}{%
+  \hbox{\hspace{8mm}\color{Rule}\rule{144mm}{.35pt}}\par
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.8mm,dp=2.2mm,leftskip=8mm,rightskip=8mm]{footline}
+    \fontsize{7}{8}\selectfont
+    \textbf{PatchTST}\enspace{\color{Slate}/}\enspace\insertsectionhead%
+    \ifnum\value{subsection}>0\relax
+      \enspace{\color{Slate}/}\enspace\insertsubsectionhead
+    \fi
+    \hfill\insertframenumber\,/\,\inserttotalframenumber
+  \end{beamercolorbox}%
+}
+\setlength{\parindent}{0pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\evidence}[1]{\par\vspace{1.25mm}{\fontsize{6.9}{8.4}\selectfont\color{Muted}#1\par}}
+\newcommand{\lead}[1]{{\normalsize\color{Navy}#1\par}\vspace{2.7mm}}
+\newcommand{\tagline}[1]{{\small\bfseries\color{Slate}#1\par}\vspace{1mm}}
+\newcommand{\callout}[2][callout]{%
+  \begin{beamercolorbox}[wd=\linewidth,sep=2.5mm]{#1}
+    \small #2
+  \end{beamercolorbox}%
+}
+\newcommand{\panel}[3]{%
+  \begin{beamercolorbox}[wd=\linewidth,sep=2.5mm]{panel}%
+    \begin{minipage}[t][#1][t]{\dimexpr\linewidth-5mm\relax}%
+      \raggedright\tagline{#2}\small #3
+    \end{minipage}%
+  \end{beamercolorbox}%
+}
+\newcommand{\entry}[2]{\textbf{\color{Navy}#1}\enspace #2\par}
+\hypersetup{pdftitle={PatchTST: A Time Series is Worth 64 Words},
+  pdfauthor={PatchTST paper seminar},pdfsubject={Long-Term Forecasting with Transformers},
+  hidelinks}
+
+\newcommand{\pair}[2]{#1\,/\,#2}
+\newcommand{\best}[2]{\textbf{\pair{#1}{#2}}}
+\newcommand{\resulttable}{%
+  \fontsize{8.3}{10.1}\selectfont
+  \setlength{\tabcolsep}{3.2pt}%
+  \renewcommand{\arraystretch}{1.21}%
+}
+
+\begin{document}
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay,x=1cm,y=1cm]
+    \fill[Navy] (current page.south west) rectangle (current page.north east);
+    \begin{scope}[shift={(current page.south west)}]
+      \fill[Slate] (0,0) rectangle (16,.12);
+      \fill[Amber] (.85,7.48) rectangle (1.42,7.54);
+      \foreach \x in {11,12,13,14,15} {
+        \draw[white,opacity=.11,line width=.35pt] (\x,1.32)--(\x,7.54);
+      }
+      \foreach \y in {2,3,4,5,6,7} {
+        \draw[white,opacity=.11,line width=.35pt] (10.65,\y)--(15.38,\y);
+      }
+      \draw[white!75!Slate,line width=.8pt,opacity=.55]
+        plot[smooth] coordinates {(10.65,2.9)(11.05,3.24)(11.45,2.92)(11.85,3.04)(12.25,3.93)(12.65,3.59)(13.05,3.78)(13.45,4.64)(13.85,4.36)(14.25,4.65)(14.65,5.55)(15.0,5.16)(15.38,5.42)};
+      \draw[Amber,line width=1.05pt]
+        plot[smooth] coordinates {(10.65,2.45)(11.05,2.60)(11.45,2.63)(11.85,2.87)(12.25,3.14)(12.65,3.22)(13.05,3.53)(13.45,3.98)(13.85,4.06)(14.25,4.39)(14.65,4.74)(15.0,4.78)(15.38,5.00)};
+      \node[anchor=west,inner sep=0pt,font=\small\bfseries,text=white] at (.85,7.03)
+        {ICLR 2023 \enspace / \enspace Princeton University \& IBM Research};
+      \node[anchor=west,inner sep=0pt,font=\fontsize{41}{44}\selectfont\bfseries,text=white]
+        at (.81,5.91) {PatchTST};
+      \node[anchor=west,inner sep=0pt,align=left,font=\fontsize{13.5}{18}\selectfont\bfseries,
+        text=white] at (.85,4.45)
+        {A Time Series is Worth 64 Words:\\Long-Term Forecasting with Transformers};
+      % \node[anchor=west,inner sep=0pt,font=\normalsize,text=white!83!Slate] at (.87,3.02)
+        % {把历史切成片段，逐通道用同一个 Transformer 学习时间关系。};
+      \node[anchor=west,inner sep=0pt,align=left,font=\small,text=white!83!Slate] at (.87,1.42)
+        {Yuqi Nie (Princeton)\\Nam H. Nguyen, Phanwadee Sinthong, Jayant Kalagnanam (IBM Research)};
+    \end{scope}
+  \end{tikzpicture}
+\end{frame}
+
+\section{研究背景}
+\begin{frame}{研究背景 · Transformer 在长序列预测中的困境}
+\lead{DLinear 曾在多项长程预测任务中胜过 Transformer。回看同样的 336 步，注意力比较什么？}
+\noindent\input{figures/attention_inputs.tex}\par
+\vspace{2mm}
+\callout{\textbf{PatchTST的Transformer主干是encoder-only 的。}每个片段经线性投影并加上位置嵌入，再生成 $Q,K,V$。各通道共享编码器参数，注意力只比较各自通道的历史片段。}
+\note{两边画的是同一段气温、湿度示意记录，只展示 336 个时刻中的前 32 步。
+左图采用常见的通道混合嵌入。蓝框中的两个读数共同生成第 9 个时刻 token。
+右图只圈出气温的第 2 个片段。第 1 个片段取第 1 至 16 步，窗口移动 8 步，第 2 个片段就取第 9 至 24 步。
+湿度也独立生成自己的片段序列，两路共享投影与编码器权重。
+\par 论文在末尾复制最后的观测并补 8 步，因此每通道有 $\lfloor(336-16)/8\rfloor+2=42$ 个片段。
+两边都以标准自注意力为例。$Q$ 与 $K$ 的点积给出图中的分数矩阵，经缩放和 softmax 后再对 $V$ 加权。
+矩阵大小按一个注意力头计算，右侧按单个通道计算。
+\par 据\href{https://arxiv.org/abs/2211.14730v2}{Nie 等（ICLR 2023）}第 1、3.1 节、表 1 和图 1(a)(b) 绘制。}
+\end{frame}
+
+\begin{frame}{研究背景 · Transformer 在长序列预测中的困境}
+\lead{单层线性模型 DLinear 在多项长程预测任务中胜过 Informer、Autoformer 和 FEDformer，
+让人重新审视 Transformer 如何处理时间序列。}
+{\small
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.46}
+\begin{tabularx}{\linewidth}{@{}P{19mm}YY@{}}
+\toprule
+\textbf{比较维度} & \textbf{传统 Point-wise Transformer} & \textbf{PatchTST}\\
+\midrule
+输入单位 & 每个时间点对应一个 token，单点难以表达趋势或局部波形。 &
+每段连续观测对应一个 token，把局部变化一起编码。\\
+历史长度 & 标准 Self-Attention 随 token 数以 $O(L^2)$ 增长，长历史推高计算和显存开销。 &
+步长为 $S$ 时约有 $L/S$ 个 token，相同预算下可使用更长的历史。\\
+变量关系 & Channel-Mixing 将同一时刻的各变量嵌入同一 token，噪声可随嵌入扩散，也更容易过拟合。 &
+Channel-Independence 各自建模时间关系，各变量共用一套权重。\\
+\bottomrule
+\end{tabularx}\par}
+\vspace{3mm}
+\callout{\textbf{研究问题}\enspace 如果先改变 token 的单位和通道的处理方式，标准 Self-Attention 能否用好长历史？}
+% \evidence{Nie 等，ICLR 2023，§1、§3.1、Appendix A.7。}
+\end{frame}
+
+\section{核心方法}
+\begin{frame}{Patching 实际操作 · 用连续时间片段构造 Token}
+\lead{对单个变量的历史序列 $x^{(i)}=(x_1,\ldots,x_L)\in\mathbb R^{1\times L}$，用长度为 $P$ 的窗口每次向右滑动 $S$ 步。}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.49\textwidth}
+\tagline{滑动取窗与一维卷积类似}
+\begin{tikzpicture}[x=2.06mm,y=1mm,font=\scriptsize,inner sep=1pt]
+  \draw[Muted,-Latex] (0,17)--(33,17);
+  \foreach \k in {0,8,16,24,32}{
+    \draw[Rule,dashed] (\k,17)--(\k,0);
+    \draw[Muted] (\k,17)--(\k,17.7);
+  }
+  \foreach \k/\lab in {0/1,8/9,16/17,24/25,32/33}
+    \node[above,Muted] at (\k,18) {\lab};
+  \foreach \k/\y/\col/\bg/\lab in {0/11/Slate/PaleBlue/1--16,8/5.5/Amber/PaleAmber/9--24,16/0/Slate/PaleBlue/17--32}{
+    \draw[draw=\col,fill=\bg] (\k,\y) rectangle ++(16,4.6);
+    \node[Navy] at (\k+8,\y+2.3) {第 \lab\ 个时间点};
+  }
+  \draw[Amber,<->] (0,7.8)--node[fill=white,text=Ink] {$S=8$} (8,7.8);
+\end{tikzpicture}\par
+{\small 每块含 16 个点，相邻两块重叠 8 个点。\par}
+\end{column}
+\begin{column}{.47\textwidth}
+\tagline{两种有监督配置}
+{\small
+\renewcommand{\arraystretch}{1.27}
+\begin{tabularx}{\linewidth}{@{}Yrrrr@{}}
+\toprule
+\textbf{模型} & $L$ & $P$ & $S$ & $N$\\
+\midrule
+PatchTST/64 & 512 & 16 & 8 & 64\\
+PatchTST/42 & 336 & 16 & 8 & 42\\
+\bottomrule
+\end{tabularx}\par}
+\vspace{1mm}
+{\small 模型名标出片段数 $N$，预测步数 $T$ 另定。\par}
+\end{column}
+\end{columns}
+\vspace{3.5mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.49\textwidth}
+\tagline{末尾重复 $S$ 个 $x_L$，按列排列各片段}
+{\small $\displaystyle N=\left\lfloor\frac{L-P}{S}\right\rfloor+2,\quad
+ x_p^{(i)}=[p_1,\ldots,p_N]\in\mathbb R^{P\times N}$\par
+填充后可多取一块，覆盖历史窗口的末端。\par}
+\end{column}
+\begin{column}{.47\textwidth}
+\tagline{每个片段投影为一个带位置的 token}
+{\small $z_n^{(0)}=W_Pp_n+e_n,\quad W_P\in\mathbb R^{D\times P}$\par
+$W_P$ 将 $p_n\in\mathbb R^P$ 映射到 $D$ 维隐藏空间。可学习向量 $e_n$ 标记第 $n$ 块的位置。\par}
+\end{column}
+\end{columns}
+\note{先看图中前两行。第一个窗口从第 1 点开始，第二个从第 9 点开始，两块都包含第 9 到第 16 点。按同样的步长继续右移。
+\par 在 512 个读数后复制 8 次末值，最后一个窗口从第 505 点开始，包含最后 8 个实测值和 8 个填充值。窗口数为 $\lfloor(L+S-P)/S\rfloor+1$。上标 $(0)$ 表示进入编码器之前的向量。
+\par 据 Nie 等（ICLR 2023），§3.1、§4.1。}
+\end{frame}
+
+\begin{frame}{为什么要做 Patching？· 局部语义与复杂度缩减}
+\lead{同样是 512 个历史读数，PatchTST/64 让每个注意力头比较 64 个片段。}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.475\textwidth}
+\tagline{连续片段能表达局部变化}
+\small
+单个读数很难像一个词那样表达完整含义。相同的用电量，可能出现在上升段，也可能出现在回落段。\par
+\vspace{2mm}
+ViT 把相邻像素组成图像块。PatchTST 把相邻读数组成片段，让一个 token 同时表示局部趋势、斜率和波形。\par
+\vspace{2mm}
+块长 $P$ 决定局部感受野。合适的长度取决于数据的变化尺度，论文在上述两种配置中固定 $P=16$。
+\end{column}
+\begin{column}{.485\textwidth}
+\tagline{每个通道、每个头的注意力矩阵更小}
+{\small
+\renewcommand{\arraystretch}{1.26}
+\begin{tabularx}{\linewidth}{@{}Ycc@{}}
+\toprule
+输入单位 & 矩阵大小 & 计算与存储量级\\
+\midrule
+时间点 & $L\times L$ & $O(L^2)$\\
+连续片段 & $N\times N$ & $O(N^2)$\\
+\bottomrule
+\end{tabularx}\par
+\vspace{1.5mm}
+通道组织方式相同时，若 $L$ 足够大，$N\approx L/S$。注意力矩阵的元素数之比为\par
+\vspace{1.5mm}
+{\centering $\displaystyle\frac{N^2}{L^2}\approx\frac{1}{S^2},\qquad
+\textcolor{Amber}{\frac{64^2}{512^2}=\frac{1}{64}}\quad(S=8)$\par}}
+\end{column}
+\end{columns}
+\vspace{4mm}
+\begin{tikzpicture}[x=1mm,y=1mm,box/.style={fill=PaleBlue,text=Navy,font=\small\bfseries,minimum height=9mm,inner sep=0pt}]
+\node[box,minimum width=29mm] (a) at (14.5,0) {分块减少 token};
+\node[box,minimum width=30mm] (b) at (50,0) {降低注意力开销};
+\node[box,minimum width=26mm] (c) at (84,0) {扩大历史覆盖};
+\node[box,fill=Navy,text=white,minimum width=40mm] (d) at (123,0) {利用更长范围的时间信息};
+\foreach \i/\j in {a/b,b/c,c/d} \draw[Amber,thick,-Latex] (\i.east)--(\j.west);
+\end{tikzpicture}
+\note{同一个数值无法说明用电量在上升还是下降。一段连续记录能提供方向和变化快慢。对固定的头维度，注意力分数矩阵从 262144 个元素缩减到 4096 个。这个比例只描述注意力矩阵，不能直接换算成整个模型的加速倍数。节省的预算可以用于覆盖更多历史周期。
+\par 据 Nie 等（ICLR 2023），§3.1、§4.3。}
+\end{frame}
+
+\begin{frame}{Channel-Independence 实际操作与整体架构}
+\noindent
+{\centering
+\includegraphics[width=\linewidth,height=29mm,keepaspectratio]{figures/fig1a_arch.png}\par
+{\scriptsize\color{Muted}\textbf{\color{Navy}超参}\enspace 默认 3 层，$H=16,\ D=128,\ F=256$。ILI、ETTh1 和 ETTh2 取 $H=4,\ D=16,\ F=128$。\par}}
+\vspace{2.5mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.48\textwidth}
+\tagline{分块投影后，把变量轴并入批次轴}
+\small
+输入 $X\in\mathbb R^{B\times L\times C}$，通道数 $C$ 即论文的 $M$。逐通道分块并投影，得到 $Z\in\mathbb R^{B\times C\times N\times D}$。\par
+\vspace{1.5mm}
+{\centering\color{Navy}$[B,C,N,D]\longrightarrow[B\cdot C,N,D]$\par}
+\vspace{1.5mm}
+编码器每批处理 $B\cdot C$ 条序列。自注意力沿 $N$ 个片段计算，每个 token 有 $D$ 个特征。
+\end{column}
+\begin{column}{.48\textwidth}
+\tagline{共享嵌入和编码器参数 $\Theta$，逐通道计算}
+\small
+对一个样本的通道 $c$，第 $h$ 个头只比较该通道的历史片段，得到 $N\times N$ 的时间注意力矩阵。\par
+\vspace{1mm}
+{\centering $\displaystyle A_h^{(c)}=\operatorname{softmax}_{\rm row}\!\left(
+\frac{Q_h^{(c)}(K_h^{(c)})^\top}{\sqrt{d_k}}\right)$\par}
+\vspace{1mm}
+预测头为每条序列输出 $T$ 步预测值，再按样本和通道恢复为 $[B,C,T]$。
+\end{column}
+\end{columns}
+\note{图 1(a) 中每条线可以看成一户电表的历史。若一批有 32 个样本、每个样本有 7 个变量，编码器就并行处理 224 条单变量序列。注意力沿每条序列内部的片段轴计算。$d_k$ 是单头的键维度，$D$ 是模型的隐藏维度，对应代码中的 d\_model。
+\par 右侧 Concatenate 只把各路结果按通道排列。图中每个样本的结果为 $M\times T$。
+\par 据 Nie 等（ICLR 2023），图 1(a)、§3.1、附录 A.1.4--A.1.5。}
+\end{frame}
+
+\begin{frame}{为什么要做 Channel-Independence？· 数学机制与三大原因}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.49\textwidth}
+\tagline{1\quad 各变量可以关注不同的历史片段}
+\small
+各通道共用 $W_h^Q,W_h^K,W_h^V$。将通道 $c$ 的输入 $Z^{(c)}\in\mathbb R^{N\times D}$ 代入注意力公式，得到\par
+\vspace{2mm}
+{\centering\footnotesize $\displaystyle A_h^{(c)}=\operatorname{softmax}_{\rm row}\!\left(
+\frac{Z^{(c)}W_h^Q(W_h^K)^\top(Z^{(c)})^\top}{\sqrt{d_k}}\right)$\par}
+\vspace{2mm}
+权重随 $Z^{(c)}$ 变化。一户临时开空调产生的尖峰，不会直接进入另一户的注意力计算。
+\end{column}
+\begin{column}{.475\textwidth}
+\tagline{2\quad 多条序列共同学习可复用的规律}
+\small
+每批 $B$ 个样本提供 $B\cdot C$ 条序列。各通道的损失和梯度共同决定共享参数的更新。\par
+\vspace{1mm}
+{\centering $\displaystyle\begin{aligned}
+\mathcal L(\Theta)&=\frac1C\sum_{c=1}^C\mathcal L^{(c)}(\Theta),\\
+\nabla_\Theta\mathcal L&=\frac1C\sum_{c=1}^C\nabla_\Theta\mathcal L^{(c)}.
+\end{aligned}$\par}
+\vspace{1mm}
+模型能从多户用电记录中学习共同的周期和趋势。
+\end{column}
+\end{columns}
+\vspace{3mm}
+\callout{\textbf{3\quad 减少对跨变量关系的估计，缓解过拟合}\par
+Channel-Mixing 将 $x_t\in\mathbb R^C$ 投影成一个 token $u_t=W_{\rm mix}x_t+b$。单路噪声可扩散到多个特征，模型还要同时学习时间依赖和变量间的耦合。CI 只拟合各路的时间关系，在 Weather 上用较少数据就达到较低误差（Fig. 7）。若需利用变量间的联系，可在编码后加入融合层。}
+\note{把 $Q$ 和 $K$ 展开可见，共享投影矩阵并不要求各户的注意力图相同。值矩阵 $V$ 参与加权汇总。每条序列都对同一套权重贡献梯度，$B\cdot C$ 只统计序列条数，通道间仍可能相关。
+\par 在逐点混合的例子中，$W_{\rm mix}\in\mathbb R^{D\times C}$ 有 $DC$ 个权重。变量越多，输入投影参数越多，允许拟合的变量组合也越多。CI 的片段投影有 $DP$ 个权重，数量与通道数无关。Weather 实验中混合模型的测试误差较早回升。
+\par 据 Nie 等（ICLR 2023），图 6、图 7、附录 A.7。}
+\end{frame}
+
+\begin{frame}{PatchTST 的设计很 CNN！}
+\centering
+\includegraphics[width=\linewidth,height=70mm,keepaspectratio]{figures/patchtst_cnn.pdf}\par
+\note{先让同学在两张图里依次找到整个输入、一个窗口，以及相邻窗口的起点。左图看到过去 $L=9$ 个时点，
+右图看到 $9\times9$ 像素。左图的 $P=3$ 表示每个片段有三个观测，右图的核在每个通道上覆盖 $3\times3$ 个像素。
+蓝色实框和橙色虚框是两个相邻窗口。气温片段从 $(18,19,21)$ 移到 $(21,19,18)$，起点从第一个时点移到第三个，
+所以 $S=2$。右图两个框的左上角相差两列像素，卷积核换行时也移动两行。
+\par 左图只画出前两个 token。按论文设定，末尾再复制两次最后的观测，整条序列共有
+$\lfloor(9-3)/2\rfloor+2=5$ 个 patch。各 patch 经 $W_p$ 投影后加上位置编码。
+图像示例采用无填充、膨胀率为 1 的卷积，每个空间方向有 $(9-3)/2+1=4$ 个取窗位置。
+右图显示 G 通道的 $4\times4$ 特征图，亮度表示该通道卷积响应的绝对值。
+\par 气温和湿度分别预测，两路共用投影 $W_p$ 和编码器参数 $\theta$。
+图像里，与分路计算对应的是逐通道卷积。常规逐通道卷积允许每路学习不同的核。
+本例额外把三路的核绑定为同一个 $K$，因而也对应跨通道共享参数。
+标准多通道卷积会把 R、G、B 的贡献相加。
+\par 图据 \href{https://arxiv.org/abs/2211.14730v2}{Nie 等（ICLR 2023）§3.1、图 1} 和
+\href{https://docs.pytorch.org/docs/main/generated/torch.nn.modules.conv.Conv2d.html}{PyTorch 的 Conv2d 定义} 绘制。}
+\end{frame}
+
+
+\begin{frame}{PatchTST 的两种训练方式}
+\noindent{\small\color{Navy}电表每 5 分钟采样一次。两种方式都将同一小时的 12 个读数组成一个 Patch，整块投影为一个 token。\par}
+\vspace{1.2mm}
+{\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\scriptsize]
+  \node[anchor=west,align=left,inner sep=0pt,text=Navy,font=\scriptsize\bfseries]
+    at (0,5.5) {自监督\\输入示例};
+  % 每个圆点是一次五分钟采样，曲线仅用于示意。
+  \foreach \leftx/\firstsample/\clockhour in {17/0/08,42.5/12/09,93.5/36/11,119/48/12} {
+    \begin{scope}[shift={(\leftx,0)}]
+      \fill[PaleBlue] (0,0) rectangle (24,11);
+      \node[text=Navy] at (12,8) {\clockhour:00--\clockhour:55};
+      \draw[Slate,line width=.45pt] plot[domain=0:11,samples=12,variable=\k,mark=*,mark size=.65pt]
+        ({2+1.82*\k},{3+.95*sin(17*(\k+\firstsample))+.55*cos(31*(\k+\firstsample))});
+    \end{scope}
+  }
+  \draw[fill=PaleAmber,draw=Amber,dashed] (68,0) rectangle (92,11);
+  \node[text=Navy] at (80,8) {10:00--10:55};
+  \node[text=Ink,font=\scriptsize\bfseries] at (80,3) {遮住 12 个读数};
+\end{tikzpicture}\par}
+\vspace{1.0mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.485\textwidth}
+\tagline{监督训练从历史窗口直接预测未来}
+{\centering
+\includegraphics[height=24mm]{figures/fig1_supervised.png}\par}
+\vspace{1mm}
+{\small 输入 5 个完整 Patch，共 60 个读数。将编码结果展平，线性预测头一次输出下一小时（13:00--13:55）的 12 个预测值。\par}
+\end{column}
+\begin{column}{.485\textwidth}
+\tagline{自监督预训练用可见片段补全历史}
+{\centering
+\includegraphics[height=24mm]{figures/fig1b_ssl.png}\par}
+\vspace{1mm}
+{\small 本例只遮住第 3 块，\textbf{前后两侧都可见}。\par
+用其余 48 个读数重建缺失的 12 个读数。\par}
+\end{column}
+\end{columns}
+\vspace{1.5mm}
+\callout{\textbf{线性探测}\enspace 冻结预训练编码器，只训练新的线性预测头，用测试误差检验表征对预测的帮助。}
+\note{上方时间轴对应右栏的自监督输入。五个片段互不重叠，每个可见片段中的 12 个圆点各代表一个功率读数。第 3 块含 10:00、10:05，直到 10:55 的 12 个读数。此块置零后，编码器可以同时关注 08:00--09:55 和 11:00--12:55 两侧的片段。重建头输出 12 个数，训练时计算这 12 对重建值与实测值的均方误差。为看清前后文，示例只遮一块，论文实验默认随机遮住 40\% 的块。
+\par 左栏使用同一段完整历史。每路先做实例归一化和分块，各片段经过线性投影，加上可学习的位置编码，再进入使用 BatchNorm 的编码器。
+将编码结果展平后，线性预测头一次输出未来 $T$ 步，按该通道历史窗口的均值和标准差恢复原尺度。本例 $T=12$，用下一小时的实测值训练预测头和编码器。
+右栏先通过重建学到每块的向量表征，再换上新的预测头。冻结编码器，可以单独检验线性预测头能利用已有表征预测未来到什么程度。
+\par 来源：\href{https://arxiv.org/abs/2211.14730v2}{Nie 等（ICLR 2023）}，图 1(b)(c)、第 3.1、3.2、4.2 节及表 4。}
+\end{frame}
+
+
+\begin{frame}{§3.1\enspace 监督预测中的 Transformer 编码器}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.423\textwidth}
+{\centering\includegraphics[width=\linewidth]{figures/fig1_supervised.png}\par}
+\vspace{1.2mm}
+\fontsize{8.2}{10.1}\selectfont
+\tagline{实例标准化（IN）与反归一化}
+$\mu=\frac1L\sum_{t=1}^{L}x_t,\quad
+ \sigma^2=\frac1L\sum_{t=1}^{L}(x_t-\mu)^2$\par
+$u_t=(x_t-\mu)/\sigma,\qquad \hat x_{L+r}=\mu+\sigma\hat u_r$\par
+各通道用当前历史窗口的统计量对齐水平与波动，缓解训练与测试之间的分布漂移。\par
+\end{column}
+\begin{column}{.551\textwidth}
+\fontsize{8.2}{9.9}\selectfont
+\tagline{Patch 的边界、数量与位置编码}
+块长 $P$，步长 $S$。末尾补 $S$ 个 $u_L$，令 $s_j=1+(j-1)S$。\par
+$p_j=(u_{s_j},\ldots,u_{s_j+P-1})^\top,\quad
+ N=\lfloor(L-P)/S\rfloor+2$。\par
+$z_j^{(0)}=W_P p_j+e_j$，$e_j$ 是第 $j$ 块的可学习位置向量。\par
+$W_P\in\mathbb R^{D\times P},\quad U_0=[z_1^{(0)},\ldots,z_N^{(0)}]^\top\in\mathbb R^{N\times D}$。\par
+\vspace{.7mm}
+\tagline{以 $U$ 为层输入，计算多头自注意力}
+$Q_h=UW_h^Q,\quad K_h=UW_h^K,\quad V_h=UW_h^V$\par
+$A_h=\operatorname{softmax}_{\rm row}(Q_hK_h^\top/\sqrt{d_k}),\quad C_h=A_hV_h$\par
+$d_k$ 是键维数。$A_h\in\mathbb R^{N\times N}$ 中的 $(A_h)_{jk}$ 是块 $j$ 对块 $k$ 的权重。\par
+\vspace{.7mm}
+\tagline{合并多头，再经前馈层、残差和 BatchNorm}
+$R=\operatorname{BN}_1\!\left(U+[C_1|\cdots|C_H]W^O\right)$\par
+$\operatorname{FFN}(R)=\operatorname{GELU}(RW_1+b_1)W_2+b_2$\par
+$U'=\operatorname{BN}_2\!\left(R+\operatorname{FFN}(R)\right)$，作为下一层的输入。\par
+\vspace{.7mm}
+\tagline{线性头预测 $T$ 步，在原尺度计算 MSE}
+$Z_{\rm out}=U_{\rm last}^\top,\quad \hat{\boldsymbol u}=W_f\operatorname{vec}(Z_{\rm out})+b_f\in\mathbb R^T$。\par
+$\mathcal L_{\rm sup}=\mathbb E_x\big[\tfrac1M\sum_{i=1}^M
+\lVert\hat{\boldsymbol x}^{(i)}-\boldsymbol x^{(i)}_{L+1:L+T}\rVert_2^2\big]$，$M$ 为通道数。\par
+\end{column}
+\end{columns}
+\note{图 1(b) 自下而上。多变量输入包含 $M$ 个通道，每个通道分别前向计算，所有通道共享嵌入和编码器权重。公式省略通道上标 $i$。$L$ 是历史长度，$T$ 是预测步数。
+\par 实例指一个样本的一个通道窗口。均值和标准差都沿窗口内的时间维计算。标准化让模型在相对水平与相对波动上学习，在训练和测试输入存在位置或尺度漂移时仍可比较。输出使用同一历史窗口的统计量恢复量纲，$r=1,\ldots,T$。编码层内部的 BatchNorm 则作用于该层的激活。
+\par $P$ 是块长，$S$ 是步长。将标准化末值复制 $S$ 次后，填充序列的有效取窗数是 $\lfloor(L+S-P)/S\rfloor+1=\lfloor(L-P)/S\rfloor+2$。监督训练时各块可以重叠。把块作列得 $X_p=[p_1,\ldots,p_N]\in\mathbb R^{P\times N}$。各块共享 $W_P\in\mathbb R^{D\times P}$，$W_{\rm pos}=[e_1,\ldots,e_N]\in\mathbb R^{D\times N}$ 与其他参数一同训练。原文的矩阵式是 $X_d=W_PX_p+W_{\rm pos}$，本页编码器以 $U_0=X_d^\top$ 为输入。
+\par 对任一编码层，$U$ 的每一行是一个片段。$Q_h,K_h\in\mathbb R^{N\times d_k}$，$d_k$ 是键的维数。$Q_hK_h^\top$ 比较全部片段对，经缩放后按行做 softmax。因此 $(A_h)_{jk}$ 为查询片段 $j$ 分给键片段 $k$ 的权重，$(C_h)_{j,:}=\sum_k(A_h)_{jk}(V_h)_{k,:}$。
+\par 将 $H$ 个头的输出沿特征维拼接，经 $W^O$ 投影回 $D$ 维，加上输入并做 BatchNorm。逐片段 FFN 由两层线性映射和 GELU 构成，维度从 $D$ 升至 $F$ 再回到 $D$。再加残差并做第二次 BatchNorm。堆叠后令 $Z_{\rm out}=U_{\rm last}^\top$。公式写出图 1(b) 的主干运算。
+\par 展平后的 $DN$ 个分量输入线性头 $W_f\in\mathbb R^{T\times DN}$。还原为物理量后与未来序列比较，损失对通道取平均。按原文的写法，
+$\mathcal L_{\rm sup}=\mathbb E_x[M^{-1}\sum_{i=1}^M\|\hat{\boldsymbol x}^{(i)}-\boldsymbol x_{L+1:L+T}^{(i)}\|_2^2]$。
+\par 据 \href{https://arxiv.org/abs/2211.14730v2}{Nie 等（ICLR 2023）}，图 1(b)、第 3.1 节及附录 A.1.4。}
+\end{frame}
+
+\begin{frame}{§3.2\enspace 自监督预训练（一）· 掩码重建机制与设计动机}
+\begin{tikzpicture}[x=1mm,y=1mm,stepbox/.style={minimum height=11mm,inner sep=0pt,align=center,font=\small,fill=PaleBlue,text=Navy}]
+\node[stepbox,minimum width=18mm] (a) at (9,0) {历史序列};
+\node[stepbox,minimum width=32mm] (b) at (39,0) {归一化后分块\\$S=P$，无重叠};
+\node[stepbox,minimum width=30mm,fill=PaleAmber,text=Ink] (c) at (75,0) {随机选取片段\\整块置零};
+\node[stepbox,minimum width=21mm] (d) at (105.5,0) {共享编码器};
+\node[stepbox,minimum width=22mm,fill=Navy,text=white] (e) at (132,0) {重建缺失\\片段};
+\foreach \i/\j in {a/b,b/c,c/d,d/e} \draw[Amber,thick,-Latex] (\i.east)--(\j.west);
+\end{tikzpicture}\par
+\vspace{3mm}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{.35\textwidth}
+\centering\includegraphics[height=51mm,width=\linewidth,keepaspectratio]{figures/fig1b_ssl.png}
+\end{column}
+\begin{column}{.615\textwidth}
+\small
+\tagline{沿用通道独立的 Transformer 编码器}
+将监督模型的未来预测头换成逐块线性重建头。重建头将每个隐藏向量 $z_n\in\mathbb R^D$ 映射回含 $P$ 个读数的片段。\par
+\vspace{1.2mm}
+{\centering\color{Navy}$\hat p_n=W_r z_n+b_r,\qquad W_r\in\mathbb R^{P\times D}$\par}
+\vspace{2.7mm}
+\tagline{为什么取 $S=P$？}
+若窗口重叠，邻块可能保留被遮住的读数。采用不重叠分块，每个读数只在一块中出现，避免原值泄漏。\par
+\vspace{2.7mm}
+\tagline{为什么整块遮蔽？}
+只缺一个点时，邻近读数往往足以插值。遮住一整段后，模型需要结合前后两侧更远的片段，推断缺失区间的走势和波形。
+\end{column}
+\end{columns}
+\note{沿图 1(c) 从下往上看。回到电表的例子，若相邻窗口各长一小时，每次只滑动半小时，遮住中间一块后它的前后半小时都可能在邻块中找到。令步长等于块长就能排除这种直接复制。
+\par 编码器保留每个位置的输出，所有位置共用一个从 $D$ 维到 $P$ 维的重建头。这里的 $z_n$ 已含上下文，区别于输入向量 $z_n^{(0)}$。
+\par 据 Nie 等（ICLR 2023），图 1(c)、§3.2。}
+\end{frame}
+
+\begin{frame}{§3.2\enspace 自监督预训练（二）· 掩码损失与下游任务适配}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.475\textwidth}
+\tagline{随机遮蔽 40\% 的片段，保留位置}
+\small
+令 $\mathcal M$ 为抽中的片段集合。将这些片段的读数置零，保留所有 token 和可学习的位置编码。\par
+\vspace{2mm}
+{\centering $\displaystyle\tilde p_n=\begin{cases}
+\boldsymbol 0,&n\in\mathcal M,\\
+p_n,&n\notin\mathcal M,
+\end{cases}\quad z_n^{(0)}=W_P\tilde p_n+e_n$\par}
+\vspace{2mm}
+在被遮蔽处，$z_n^{(0)}=e_n$。编码器据此定位缺口，结合前后两侧可见的片段重建波形。
+\end{column}
+\begin{column}{.48\textwidth}
+\tagline{只计算被遮蔽读数的均方误差}
+\small
+对一个通道的历史窗口，用遮蔽前的 $p_n$ 作为目标。可见片段只提供上下文。\par
+\vspace{2mm}
+{\centering $\displaystyle\mathcal L_{\rm mask}=\frac{1}{|\mathcal M|P}
+\sum_{n\in\mathcal M}\lVert\hat p_n-p_n\rVert_2^2$\par}
+\vspace{2mm}
+每块有 $P$ 个读数，分母为被遮蔽的读数总数。例如遮住 2 块，每块 12 个点，就对 24 个平方误差取平均。
+\end{column}
+\end{columns}
+\vspace{3mm}
+\tagline{下游预测使用完整历史，移除重建头，换上未来预测头}
+{\small
+\entry{线性探测（Linear Probing）}{冻结编码器，只训练线性预测头，检验已有表征能否直接预测未来。}
+\vspace{1mm}
+\entry{端到端微调（End-to-End Fine-tuning）}{先训练预测头，再与编码器一起微调，评估适配效果。}}
+\vspace{2.5mm}
+\callout{\textbf{跨数据集迁移}\enspace 各通道独立使用同一套编码器权重，因此源数据集与目标数据集的通道数可以不同。}
+\note{前面的五块电表示例只遮住一块。按论文默认的 40\% 遮蔽比例，五块中抽取两块。每块有 12 个归一化读数，损失仅统计这 24 个目标。训练时同时更新编码器与重建头。
+\par 下游预测时用完整的历史推断未来。线性探测衡量已有表征的直接预测能力。微调先让新头适应已有表征，再让编码器随预测目标一起更新。后面表 4 比较同一数据集上的结果，表 5 检验跨数据集迁移。
+\par 据 Nie 等（ICLR 2023），§3.2、§4.2、表 4--5。}
+\end{frame}
+
+\begin{frame}[fragile]{核心代码（一）· Patching 切分与共享编码器}
+\begin{tikzpicture}[x=1mm,y=1mm,
+  stage/.style={inner sep=0pt,font=\fontsize{7.1}{8}\selectfont\bfseries,text=Navy},
+  shape label/.style={inner sep=0pt,outer sep=0pt,font=\fontsize{7.8}{9}\selectfont,text=Ink},
+  flow/.style={Slate,line width=.45pt,-{Stealth[length=1.1mm,width=1mm]},shorten <=.55mm,shorten >=.55mm}]
+  \fill[PaleBlue] (0,0) rectangle (56.8,11.5);
+  \fill[PaleAmber] (57.8,0) rectangle (108.7,11.5);
+  \fill[PaleBlue] (109.7,0) rectangle (143.9,11.5);
+  \node[stage] at (28.4,8.4) {局部片段化\quad\texttt{unfold + W\_P}};
+  \node[stage] at (83.25,8.4) {通道独立，共享权重\enspace\texttt{reshape(B*C,N,D)}};
+  \node[stage] at (126.8,8.4) {一次输出 $T$ 步\enspace\texttt{flatten+head}};
+  \node[shape label] (input) at (5.7,3.5) {[B,L,C]};
+  \node[shape label] (series) at (18.7,3.5) {[B,C,L]};
+  \node[shape label] (patches) at (33.5,3.5) {[B,C,N,P]};
+  \node[shape label] (permuted) at (50,3.5) {[B,C,P,N]};
+  \node[shape label] (tokens) at (66.5,3.5) {[B,C,N,D]};
+  \node[shape label,font=\fontsize{7.8}{9}\selectfont\bfseries] (batch) at (84.25,3.5) {[B$\times$C,N,D]};
+  \node[shape label] (encoded) at (102,3.5) {[B,C,D,N]};
+  \node[shape label] (flat) at (119.8,3.5) {[B,C,D$\times$N]};
+  \node[shape label] (output) at (138.2,3.5) {[B,C,T]};
+  \foreach \a/\b in {input/series,series/patches,patches/permuted,permuted/tokens,
+                     tokens/batch,batch/encoded,encoded/flat,flat/output}
+    \draw[flow] (\a.east) -- (\b.west);
+\end{tikzpicture}\par
+\vspace{.4mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.44\textwidth}
+\tagline{Patching 切分（\texttt{PatchTST\_backbone}）}
+\begin{lstlisting}[style=patchpython]
+# do patching
+if self.padding_patch == 'end':
+    z = self.padding_patch_layer(z)
+z = z.unfold(dimension=-1, size=self.patch_len,
+             step=self.stride) # [B, C, N, P]
+z = z.permute(0, 1, 3, 2)      # [B, C, P, N]
+\end{lstlisting}
+\vspace{1mm}
+\fontsize{8.2}{10.1}\selectfont
+对每个变量，沿时间轴以步长 $S$ 截取长度为 $P$ 的片段。若启用填充，先复制末值补足 $S$ 步。\par
+\vspace{1mm}
+\texttt{unfold} 得到 [B, C, N, P]。\texttt{permute} 交换末两轴，按 [B, C, P, N] 传给编码器。\par
+\vspace{.8mm}
+\callout{\fontsize{8.2}{10}\selectfont
+  \textbf{以 336 步历史为例}\quad $P=16$，$S=8$。\\
+  末尾补 8 步，每个通道得到 \textbf{\color{Amber}42} 个片段。}
+\end{column}
+\begin{column}{.535\textwidth}
+\tagline{嵌入、位置编码与共享 Encoder（\texttt{TSTiEncoder}）}
+\begin{lstlisting}[style=patchpython,basicstyle=\ttfamily\fontsize{7.4}{7.7}\selectfont\color{Ink}]
+# Input & Positional encoding
+q_len = patch_num
+self.W_P = nn.Linear(patch_len, d_model)
+self.W_pos = positional_encoding(
+    pe, learn_pe, q_len, d_model)
+self.dropout = nn.Dropout(dropout)
+# Shared Encoder
+self.encoder = TSTEncoder(q_len, d_model, n_heads,
+    d_k=d_k, d_v=d_v, d_ff=d_ff, norm=norm,
+    attn_dropout=attn_dropout, dropout=dropout,
+    pre_norm=pre_norm, activation=act,
+    res_attention=res_attention, n_layers=n_layers,
+    store_attn=store_attn)
+\end{lstlisting}
+\vspace{.5mm}
+\fontsize{8.2}{10.1}\selectfont
+\texttt{Linear(P, D)} 把每块的 $P$ 个观测映射为 $D$ 维 token。\\
+序列长度 $\texttt{q\_len}=N$。合并批次与变量轴后加位置编码。\\
+各通道共享投影和编码器参数，独立计算 $N\times N$ 注意力。\par
+\end{column}
+\end{columns}
+\note{这里 $B$ 是批量大小，$C$ 对应前面公式中的通道数 $M$，$L$ 是历史长度。输入换轴后，沿每条序列取 $N$ 个长度为 $P$ 的片段。编码器收到以片段为列的张量，先换回末轴为 $P$ 的顺序，再用同一个线性层投影到 $D$ 维。
+\par 将 $B$ 和 $C$ 合为批次轴，每条序列内部的 $N$ 个片段互相做注意力。编码完成后拆回通道轴，换轴得到 $[B,C,D,N]$，展平后预测 $T$ 步。自监督预训练沿用分块和共享编码器，在送入编码器前遮挡部分片段。
+\par 代码节选自\href{https://github.com/yuqinie98/PatchTST/blob/204c21efe0b39603ad6e2ca640ef5896646ab1a9/PatchTST_supervised/layers/PatchTST_backbone.py}{作者的监督预测实现}，略去与分块和编码无关的初始化语句。}
+\end{frame}
+
+\begin{frame}[fragile]{核心代码（二）· 展平预测头与通道独立性辨析}
+\begingroup\fontsize{9.1}{11}\selectfont\color{Navy}
+\texttt{Flatten\_Head} 展平编码器输出 [B, C, D, N] 的末两轴，再用线性层一次预测未来 $T$ 步，得到 [B, C, T]。\par\endgroup
+\vspace{.1mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.56\textwidth}
+\begin{lstlisting}[style=patchpython,belowskip=0pt,basicstyle=\ttfamily\fontsize{7.4}{7.25}\selectfont\color{Ink}]
+if self.individual:                     # __init__
+    self.linears  = nn.ModuleList()
+    self.dropouts = nn.ModuleList()
+    self.flattens = nn.ModuleList()
+    for i in range(self.n_vars):
+        self.flattens.append(nn.Flatten(start_dim=-2))
+        self.linears.append(nn.Linear(nf, target_window))
+        self.dropouts.append(nn.Dropout(head_dropout))
+else:
+    self.flatten = nn.Flatten(start_dim=-2)
+    self.linear  = nn.Linear(nf, target_window)
+    self.dropout = nn.Dropout(head_dropout)
+
+def forward(self, x):                   # x: [B, C, D, N]
+    if self.individual:
+        x_out = []
+        for i in range(self.n_vars):
+            z = self.flattens[i](x[:, i, :, :])  # [B, D*N]
+            z = self.linears[i](z)               # [B, T]
+            x_out.append(self.dropouts[i](z))
+        x = torch.stack(x_out, dim=1)   # [B, C, T]
+    else:
+        x = self.dropout(self.linear(self.flatten(x)))
+    return x
+\end{lstlisting}
+\end{column}
+\begin{column}{.412\textwidth}
+\fontsize{8.1}{9.9}\selectfont
+\tagline{张量变化}
+\texttt{Flatten(start\_dim=-2)} 仅合并末两轴。\par
+[B, C, D, N] $\to$ [B, C, D$\times$N]，$\texttt{nf}=D\times N$。\\
+\texttt{Linear(nf, T)} 一次输出 [B, C, T]。\par
+\vspace{1.1mm}
+\tagline{\texttt{individual} 的两种取值}
+\entry{\texttt{True}}{每个变量各用一个线性层，再用 \texttt{torch.stack(..., dim=1)} 恢复变量轴。}
+\entry{\texttt{False}}{所有变量共享同一个预测头。}
+\vspace{1.2mm}
+\callout[warmcallout]{\fontsize{8.1}{9.9}\selectfont
+  \textbf{通道独立（Channel-Independence）}\\
+  编码前用 \texttt{reshape(B*C, N, D)} 把变量轴并入批次轴，注意力只在通道内计算。\\
+  \texttt{individual} 只控制\textbf{预测头}是否共享。}
+\vspace{1.2mm}
+\tagline{自监督预训练}
+沿用分块与共享编码器，改用逐块线性重建头（$D\to P$），仅在掩码位置计算 MSE。\par
+\end{column}
+\end{columns}
+\note{每个变量有 $N$ 个片段，每个片段用 $D$ 个数表示。把最后两轴展平，一次线性映射就能输出全部 $T$ 个预测值。预测头输出 $[B,C,T]$，外层模型返回前还会把它转成 $[B,T,C]$。
+\par \texttt{individual} 只决定各变量是否共用预测头参数。即使共享预测头，注意力也只比较同一变量内部的片段。预训练则保留片段轴，每个位置从 $D$ 维还原 $P$ 个读数，只对被遮挡的部分计分。
+\par 据\href{https://github.com/yuqinie98/PatchTST/blob/204c21efe0b39603ad6e2ca640ef5896646ab1a9/PatchTST_supervised/layers/PatchTST_backbone.py}{作者的 \texttt{Flatten\_Head} 实现}节选，合并了连续的函数调用。重建任务见论文第 3.2 节。}
+\end{frame}
+
+\newcommand{\trainingflow}[4]{%
+  \begin{beamercolorbox}[wd=\linewidth,sep=1.6mm]{callout}
+  \fontsize{8.4}{10}\selectfont\ttfamily
+  #1\hfill$\rightarrow$\hfill{\color{Slate}\bfseries #2}\hfill$\rightarrow$\hfill
+  #3\hfill$\rightarrow$\hfill{\color{Amber}\bfseries #4}
+  \end{beamercolorbox}}
+\begin{frame}[fragile]{核心代码（三）· 自监督预训练（patchtst\_pretrain.py）}
+\trainingflow{PatchTST\_self\_supervised/patchtst\_pretrain.py}{PatchMaskCB}{PretrainHead}{.pth}
+\vspace{.3mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.477\textwidth}
+\tagline{装配模型与回调（默认参数）}
+\begin{lstlisting}[style=patchpython]
+model = PatchTST(..., shared_embedding=True,
+                 head_type='pretrain')
+cbs = [RevInCB(dls.vars, denorm=False),
+       PatchMaskCB(patch_len=12, stride=12,
+                   mask_ratio=0.4),
+       SaveModelCB(monitor='valid_loss', ...)]
+
+learn = Learner(dls, model, loss_func,
+                lr=lr, cbs=cbs)
+learn.fit_one_cycle(
+    n_epochs=args.n_epochs_pretrain, lr_max=lr)
+\end{lstlisting}
+\end{column}
+\begin{column}{.502\textwidth}
+\tagline{掩码与损失\quad\texttt{src/callback/patch\_mask.py}}
+\begin{lstlisting}[style=patchpython]
+def patch_masking(self):
+    xb_patch, _ = create_patch(
+        self.xb, self.patch_len, self.stride)
+    xb_mask, _, self.mask, _ = random_masking(
+        xb_patch, self.mask_ratio)
+    self.mask = self.mask.bool()
+    self.learner.xb = xb_mask
+    self.learner.yb = xb_patch
+def _loss(self, preds, target):
+    loss = ((preds - target) ** 2).mean(dim=-1)
+    return (loss * self.mask).sum() / self.mask.sum()
+\end{lstlisting}
+\end{column}
+\end{columns}
+\vspace{.7mm}
+\fontsize{8.5}{10.5}\selectfont
+\entry{逐块重建}{\texttt{PretrainHead} 用 \texttt{Linear(D, P)} 将每个 token 还原为 $P$ 个读数，输出 $[B,N,C,P]$。}
+\entry{误差尺度}{\texttt{denorm=False} 让模型直接在归一化空间计算 MSE，只对被遮挡的片段取平均。}
+\vspace{.7mm}
+\callout[warmcallout]{\fontsize{8.5}{10.5}\selectfont
+\textbf{复用编码器}\enspace \texttt{PatchMaskCB} 在 \texttt{before\_fit} 中替换 \texttt{loss\_func}，在 \texttt{before\_forward} 中随机生成掩码。\\输入 \texttt{xb} 的遮挡位置置零，目标 \texttt{yb} 保留完整片段。}
+\note{先看右栏的两次赋值。同一个片段，输入端看到的是零，目标端保留真实值。损失先在片段内部取平均，再除以掩码选中的片段数。左栏按验证损失保存权重，下一页只取其中的主干参数。
+\par 节选自 \texttt{patchtst\_pretrain.py}、\texttt{src/callback/patch\_mask.py} 与 \texttt{src/models/patchTST.py}。合并了模型构造与训练入口，代入脚本默认值。}
+\end{frame}
+
+\begin{frame}[fragile]{核心代码（四）· 权重迁移与微调（patchtst\_finetune.py）}
+\trainingflow{PatchTST\_self\_supervised/patchtst\_finetune.py}{.pth}{transfer\_weights}{PredictionHead}
+\vspace{.3mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.477\textwidth}
+\tagline{换成预测头，选择一种训练方式}
+\begin{lstlisting}[style=patchpython]
+model = get_model(dls.vars, args,
+                  head_type='prediction')
+model = transfer_weights(
+    args.pretrained_model, model)
+cbs = [RevInCB(dls.vars, denorm=True),
+       PatchCB(patch_len=12, stride=12), ...]
+n_epochs = args.n_epochs_finetune
+learn.linear_probe(n_epochs, base_lr=lr)
+# or
+learn.fine_tune(n_epochs, base_lr=lr,
+                freeze_epochs=10)
+\end{lstlisting}
+\end{column}
+\begin{column}{.502\textwidth}
+\tagline{筛选权重与分阶段训练\quad\texttt{src/learner.py}}
+\begin{lstlisting}[style=patchpython]
+for name, param in model.state_dict().items():
+    if exclude_head and 'head' in name: continue
+    if name in new_state_dict:
+        input_param = new_state_dict[name]
+        if input_param.shape == param.shape:
+            param.copy_(input_param)
+# fine_tune()
+self.freeze()
+self.fit_one_cycle(freeze_epochs, lr_max=base_lr)
+self.unfreeze()
+self.fit_one_cycle(n_epochs, lr_max=base_lr/2)
+\end{lstlisting}
+\end{column}
+\end{columns}
+\vspace{.7mm}
+\fontsize{8.5}{10.5}\selectfont
+\entry{为什么能跨数据集？}{默认 \texttt{exclude\_head=True} 跳过重建头。\texttt{shared\_embedding=True} 使共享投影与编码器的权重形状独立于 $C$。配置匹配时，Electricity（321 通道）的权重可用于 Weather（21）或 ETT（7）。}
+\vspace{.7mm}
+\callout[warmcallout]{\fontsize{8.5}{10.5}\selectfont
+\textbf{为什么先冻结？}\enspace 线性探测只训练预测头。微调先冻结编码器 10 轮，避免新预测头的初始梯度扰动预训练表征，再解冻全网，将峰值学习率减半。}
+\note{先看右栏，默认跳过名称中含 head 的参数，其余参数也要同名且形状一致。换数据集可以改变通道数，但改变片段长度会影响输入投影。左栏是两个独立入口，线性探测始终冻结主干，微调才会解冻。预测时恢复原始量纲。
+\par 据 \texttt{patchtst\_finetune.py} 与 \texttt{src/learner.py} 节选。两种入口共用的训练器初始化、日志与调度参数已省略，轮数简写为 \texttt{n\_epochs}。}
+\end{frame}
+
+% \section{实验结果}
+% \subsection{§4.1 有监督长程预测}
+
+% \begin{frame}{有监督长程预测 · 整体胜过 Transformer 基线与 DLinear}
+% \lead{覆盖 8 个数据集。预测步数 $T\in\{96,192,336,720\}$，ILI 则用 $\{24,36,48,60\}$。}
+% {\resulttable
+% \renewcommand{\arraystretch}{1.10}
+% \begin{tabularx}{\linewidth}{@{}Y r *{2}{>{\columncolor{PaleBlue}}c} cccc@{}}
+% \toprule
+% \textbf{数据集} & $T$ & \textbf{PatchTST/64} & \textbf{PatchTST/42} & \textbf{DLinear} &
+% \textbf{FEDformer} & \textbf{Autoformer} & \textbf{Informer}\\
+% \midrule
+% Weather     & 96  & \best{0.149}{0.198} & \pair{0.152}{0.199} & \pair{0.176}{0.237} & \pair{0.238}{0.314} & \pair{0.249}{0.329} & \pair{0.354}{0.405}\\
+% Traffic     & 96  & \best{0.360}{0.249} & \pair{0.367}{0.251} & \pair{0.410}{0.282} & \pair{0.576}{0.359} & \pair{0.597}{0.371} & \pair{0.733}{0.410}\\
+% Electricity & 96  & \pair{\textbf{0.129}}{\textbf{0.222}} & \pair{0.130}{\textbf{0.222}} & \pair{0.140}{0.237} & \pair{0.186}{0.302} & \pair{0.196}{0.313} & \pair{0.304}{0.393}\\
+% ILI         & 24  & \best{1.319}{0.754} & \pair{1.522}{0.814} & \pair{2.215}{1.081} & \pair{2.624}{1.095} & \pair{2.906}{1.182} & \pair{4.657}{1.449}\\
+% ETTh1       & 96  & \pair{\textbf{0.370}}{0.400} & \pair{0.375}{\textbf{0.399}} & \pair{0.375}{\textbf{0.399}} & \pair{0.376}{0.415} & \pair{0.435}{0.446} & \pair{0.941}{0.769}\\
+% ETTh1       & 192 & \pair{0.413}{0.429} & \pair{0.414}{0.421} & \best{0.405}{0.416} & \pair{0.423}{0.446} & \pair{0.456}{0.457} & \pair{1.007}{0.786}\\
+% ETTh2       & 96  & \pair{\textbf{0.274}}{0.337} & \best{0.274}{0.336} & \pair{0.289}{0.353} & \pair{0.332}{0.374} & \pair{0.332}{0.368} & \pair{1.549}{0.952}\\
+% ETTm1       & 96  & \pair{0.293}{0.346} & \best{0.290}{0.342} & \pair{0.299}{0.343} & \pair{0.326}{0.390} & \pair{0.510}{0.492} & \pair{0.626}{0.560}\\
+% ETTm2       & 96  & \pair{0.166}{0.256} & \best{0.165}{0.255} & \pair{0.167}{0.260} & \pair{0.180}{0.271} & \pair{0.205}{0.293} & \pair{0.355}{0.462}\\
+% \bottomrule
+% \end{tabularx}\par}
+% \evidence{论文 Table 3 节选。每格为 MSE / MAE，越低越好，逐项加粗表内最优值，含并列。}
+% \vspace{2.2mm}
+% \callout{相对最佳 Transformer 基线，/64 的 MSE / MAE 总体下降 \textbf{21.0\% / 16.7\%}，/42 下降 \textbf{20.2\% / 16.4\%}（§4.1）。两版通常也胜过 DLinear，优势在三大数据集和 ILI 上尤其明显。}
+% \end{frame}
+
+% \subsection{§4.2 表征学习}
+
+% \begin{frame}{自监督表征学习 · Masked Patch Modeling}
+% \lead{预训练取 $P=S=12$，随机将 40\% 的片段置零，仅对这些片段计算重建 MSE。}
+% \begin{columns}[T,onlytextwidth]
+% \begin{column}{.295\textwidth}
+% \centering
+% \includegraphics[width=\linewidth,height=48mm,keepaspectratio]{figures/fig1b_ssl.png}
+% \end{column}
+% \begin{column}{.678\textwidth}
+% {\small
+% \entry{Linear Probing}{冻结 Encoder，仅训练预测头。}
+% \entry{End-to-End Fine-tuning}{先训练预测头，再更新全模型。}
+% }
+% \vspace{1.6mm}
+% \tagline{同一数据集预训练与预测 · $T=96$（Table 4）}
+% {\resulttable
+% \begin{tabularx}{\linewidth}{@{}Y >{\columncolor{PaleBlue}}c cc@{}}
+% \toprule
+% \textbf{数据集} & \textbf{Fine-tune} & \textbf{Lin. Prob.} & \textbf{Supervised}\\
+% \midrule
+% Weather     & \best{0.144}{0.193} & \pair{0.158}{0.209} & \pair{0.152}{0.199}\\
+% Traffic     & \best{0.352}{0.244} & \pair{0.399}{0.294} & \pair{0.367}{0.251}\\
+% Electricity & \best{0.126}{0.221} & \pair{0.138}{0.237} & \pair{0.130}{0.222}\\
+% \bottomrule
+% \end{tabularx}\par}
+% \vspace{2mm}
+% \callout{用补全历史片段学到的表征预测用电量，只训练线性头时 \mbox{MSE 为 0.138}，接近从头训练整个模型的 0.130。}
+% \end{column}
+% \end{columns}
+% \evidence{论文 Fig. 1(c)、§4.2、Table 4。每格为 MSE / MAE。}
+% \end{frame}
+
+% \begin{frame}{跨数据集迁移与表征学习方法比较}
+% \tagline{用 Electricity 预训练，在 6 个目标数据集上训练预测头或微调全模型（Table 5，$T=96$）}
+% \begin{columns}[T,onlytextwidth]
+% \begin{column}{.735\textwidth}
+% {\resulttable
+% \setlength{\tabcolsep}{2pt}
+% \renewcommand{\arraystretch}{1.08}
+% \begin{tabularx}{\linewidth}{@{}Y >{\columncolor{PaleBlue}}r >{\columncolor{PaleBlue}}r rrr@{}}
+% \toprule
+% & \multicolumn{2}{c}{\textbf{从 Electricity 迁移}} & \multicolumn{3}{c@{}}{\textbf{在目标数据集从头训练}}\\
+% \cmidrule(lr){2-3}\cmidrule(l){4-6}
+% \textbf{目标数据集} & \textbf{Fine-tune} & \textbf{Lin. Prob.} &
+% \textbf{PatchTST} & \textbf{DLinear} & \textbf{FEDformer}\\
+% \midrule
+% Weather & \best{0.145}{0.195} & \pair{0.163}{0.216} & \pair{0.152}{0.199} & \pair{0.176}{0.237} & \pair{0.238}{0.314}\\
+% Traffic & \pair{0.388}{0.273} & \pair{0.400}{0.288} & \best{0.367}{0.251} & \pair{0.410}{0.282} & \pair{0.576}{0.359}\\
+% ETTh1   & \best{0.368}{0.398} & \pair{0.372}{0.402} & \pair{0.375}{0.399} & \pair{0.375}{0.399} & \pair{0.376}{0.415}\\
+% ETTh2   & \pair{0.285}{0.345} & \pair{0.280}{0.341} & \best{0.274}{0.334} & \pair{0.289}{0.353} & \pair{0.332}{0.374}\\
+% ETTm1   & \pair{\textbf{0.288}}{0.345} & \pair{0.291}{0.346} & \pair{0.290}{\textbf{0.342}} & \pair{0.299}{0.343} & \pair{0.326}{0.390}\\
+% ETTm2   & \pair{\textbf{0.164}}{0.256} & \pair{0.166}{0.257} & \pair{0.165}{\textbf{0.255}} & \pair{0.167}{0.260} & \pair{0.180}{0.271}\\
+% \bottomrule
+% \end{tabularx}\par}
+% \end{column}
+% \begin{column}{.24\textwidth}
+% \callout{用电预训练对气象预测有益，对交通预测略逊于监督 PatchTST，仍优于 DLinear。
+% 这为后来时序基础模型的跨数据集预训练提供了早期实证。}
+% \end{column}
+% \end{columns}
+% \vspace{1.8mm}
+% \tagline{在 ETTh1 上比较表征学习方法，同数据集预训练后只训练预测头（Table 6）}
+% {\fontsize{8.3}{10.1}\selectfont
+% \setlength{\tabcolsep}{2.1pt}
+% \renewcommand{\arraystretch}{1.03}
+% \begin{tabularx}{\linewidth}{@{}r >{\columncolor{PaleBlue}\centering\arraybackslash}X *{4}{>{\centering\arraybackslash}X}@{}}
+% \toprule
+% $T$ & \textbf{PatchTST} & \textbf{BTSF} & \textbf{TS2Vec} & \textbf{TNC} & \textbf{TS-TCC}\\
+% \midrule
+% 24  & \best{0.322}{0.369} & \pair{0.541}{0.519} & \pair{0.599}{0.534} & \pair{0.632}{0.596} & \pair{0.653}{0.610}\\
+% 168 & \best{0.419}{0.424} & \pair{0.640}{0.532} & \pair{0.755}{0.636} & \pair{1.097}{0.993} & \pair{1.129}{1.044}\\
+% \bottomrule
+% \end{tabularx}\par}
+% \evidence{上表取自论文 Table 5 与 Appendix Table 13，下表取自 Table 6。每格为 MSE / MAE。}
+% \end{frame}
+
+% \subsection{§4.3 消融实验}
+
+% \begin{frame}{消融实验}
+% \lead{固定骨干比较四种输入设计。Patching 与 CI 一起用，在表中的各组对照里误差最低。}
+% \begin{columns}[T,onlytextwidth]
+% \begin{column}{.475\textwidth}
+% \tagline{Table 7 · 组件组合，$T=96$}
+% {\fontsize{7.9}{10}\selectfont
+% \setlength{\tabcolsep}{2.15pt}
+% \renewcommand{\arraystretch}{1.36}
+% \begin{tabularx}{\linewidth}{@{}Y >{\columncolor{PaleBlue}}r rrr@{}}
+% \toprule
+% \textbf{数据集} & \textbf{P+CI} & \textbf{仅 CI} & \textbf{仅 P} & \textbf{均关闭}\\
+% \midrule
+% Weather     & \textbf{0.152} & 0.164 & 0.168 & 0.177\\
+% Traffic     & \textbf{0.367} & 0.397 & 0.595 & --\\
+% Electricity & \textbf{0.130} & 0.136 & 0.196 & 0.205\\
+% \bottomrule
+% \end{tabularx}\par}
+% \evidence{指标为 MSE。横线表示 NVIDIA A40 48 GB 在 batch size 为 1 时仍无法容纳模型。}
+% \vspace{1.3mm}
+% {\small 在 Weather 和 Electricity，单独加 Patching 或 CI 均有收益，两者叠加后误差更低。\par}
+% \end{column}
+% \begin{column}{.495\textwidth}
+% \tagline{Fig. 4 · Patch Length 敏感性}
+% {\centering\includegraphics[width=\linewidth]{figures/fig_ablation.png}\par}
+% \vspace{1.1mm}
+% {\small 固定 $L=336,\ T=96$，用无重叠 Patch 比较不同 $P$。$P=8$ 或 $16$ 表现较稳，最低误差对应的 $P$ 因数据集而异。\par}
+% \end{column}
+% \end{columns}
+% \vspace{3.1mm}
+% \callout{\textbf{训练时间（Table 1，$L=336$）}\enspace Traffic 从 10\,040 s 降至 464 s，
+% Electricity 从 5\,730 s 降至 300 s，Weather 从 680 s 降至 156 s。}
+% \end{frame}
+
+% \begin{frame}{更长的 Look-back Window 为何有用？}
+% \lead{历史窗口 $L$ 从 24 增至 720，PatchTST 在三个大数据集上的 MSE 总体下降。}
+% \begin{columns}[T,onlytextwidth]
+% \begin{column}{.713\textwidth}
+% \centering
+% \includegraphics[width=\linewidth,height=53mm,keepaspectratio]{figures/fig2_lookback.png}
+% \end{column}
+% \begin{column}{.26\textwidth}
+% \tagline{$T=96$ 的 MSE}
+% {\small
+% \entry{Electricity}{$0.268\to0.130$}
+% \vspace{.7mm}
+% \entry{Traffic}{$0.766\to0.365$}
+% \vspace{.7mm}
+% \entry{Weather}{$0.222\to0.147$}
+% \par}
+% \vspace{2mm}
+% {\small 多数基线随窗口变长出现回升或趋平。Patching 压低序列开销，CI 让模型专注各通道的时间关系。\par}
+% \end{column}
+% \end{columns}
+% \evidence{论文 Fig. 2、Appendix Table 9。Traffic 在 $T=720$、$L=336\to720$ 时有小幅回升，MSE 为 $0.434\to0.436$。}
+% \end{frame}
+
+% \begin{frame}{为什么 Channel-Independence 常胜过 Channel-Mixing？}
+% \begin{columns}[T,onlytextwidth]
+% \begin{column}{.318\textwidth}
+% \tagline{Fig. 6 · 逐通道 Attention}
+% \centering
+% \includegraphics[width=\linewidth,height=55mm,keepaspectratio]{figures/fig6_attn_maps.png}
+% \end{column}
+% \begin{column}{.655\textwidth}
+% \tagline{Fig. 7 · Weather 测试误差}
+% {\centering\includegraphics[width=\linewidth]{figures/fig7_ci_vs_cm.png}\par}
+% \vspace{1mm}
+% {\small
+% \entry{适应不同通道}{共享权重仍能产生不同的 Attention Map。相近通道 11、25、81 的图样相似。}
+% \vspace{.6mm}
+% \entry{数据效率}{CI 只沿时间轴学习。图左的 CI 随训练数据增加更快达到较低误差，混合建模可能需要更多数据。}
+% \vspace{.6mm}
+% \entry{过拟合与噪声}{图右的 Channel-Mixing 测试误差很早回升。CI 的独立嵌入也限制了单通道噪声向其他通道扩散。}
+% }
+% \end{column}
+% \end{columns}
+% \evidence{Appendix A.7。Table 15 将 CI 用于 Informer、Autoformer、FEDformer，可运行的比较中通常改善，仍有退化和资源受限的情况。}
+% \end{frame}
+
+\section{总结与思考}
+\begin{frame}{从 PatchTST 出发：时序自监督与 Pretrained TS Model}
+\centering
+\vspace{1.75mm}
+\begin{tikzpicture}[x=1mm,y=-1mm,every node/.style={inner sep=0pt,outer sep=0pt},
+  branch/.style={line width=.75pt,-{Stealth[length=1.9mm,width=1.6mm]}},
+  smalltype/.style={font=\fontsize{6.5}{8}\selectfont}]
+% 左侧共用同一图标列与文字基线。
+\fill[Navy,rounded corners=2.5pt] (0,0) rectangle (43,52);
+\node[fill=Amber,rounded corners=5pt,minimum height=4.4mm,inner xsep=2mm,
+      text=white,font=\fontsize{6.8}{8}\selectfont\bfseries]
+      at (21.5,4.5) {ICLR 2023 · 范式起点};
+\node[white,font=\fontsize{16}{17}\selectfont\bfseries] at (21.5,11) {PatchTST};
+\foreach \rowY/\feature/\detail in {
+  20/Patch Token/统一输入单位,
+  30/Channel-Independent/解耦通道数 $C$,
+  40/Masked Pretrain/跨数据集迁移}{
+  \begin{scope}[shift={(0,\rowY)}]
+    \fill[Slate!45!Navy,rounded corners=2pt] (2,-4.35) rectangle (41,4.35);
+    \node[anchor=west,white,font=\fontsize{7.3}{8}\selectfont\bfseries] at (12,-1.65) {\feature};
+    \node[anchor=west,PaleBlue,smalltype] at (12,1.75) {\detail};
+  \end{scope}
+}
+\foreach \pos in {3.6,5.55,9.45}
+  \fill[PaleBlue,rounded corners=.35pt] (\pos,18.45) rectangle ++(1.4,3.1);
+\draw[Amber,line width=.65pt,dash pattern=on 1pt off .65pt] (7.5,18.45) rectangle ++(1.4,3.1);
+\foreach \level/\tone in {28.3/PaleBlue,30/Amber,31.7/PaleBlue}
+  \draw[\tone,line width=.6pt,-{Stealth[length=1.4mm,width=1.1mm]}] (3.65,\level) -- (10.8,\level);
+\fill[PaleBlue,rounded corners=.6pt] (3.55,38.55) rectangle (5.45,41.45);
+\draw[white,-{Stealth[length=1.15mm]},line width=.55pt] (5.9,40) -- (8.55,40);
+\fill[Amber,rounded corners=.6pt] (9,38.55) rectangle (10.9,41.45);
+\node[Rule,font=\fontsize{7}{8}\selectfont] at (21.5,48.2) {单源预训练 · 固定 $P$ · 需微调};
+% 每行共用一个局部原点，箭头、卡片和徽章保持同轴。
+\foreach \rowY/\startY/\tone/\tint/\route/\model/\venue/\summary/\badge in {
+  5.6/23/Slate/PaleBlue/扩大语料/MOMENT/ICML/沿用掩码重建，扩至多领域语料/Encoder · 多任务,
+  19.2/25/Amber/PaleAmber/自回归/TimesFM/ICML/{延续\hspace{.45mm}Patch\hspace{.45mm}分块，\kern-.45em Decoder\hspace{.45mm}自回归}/Decoder · 零样本,
+  32.8/27/Slate/PaleBlue/多尺度/Moirai/ICML/多尺度 Patch + 跨变量注意力/多频率 · 跨变量,
+  46.4/29/Amber/PaleAmber/离散词表/Chronos/TMLR/数值量化为词表，套用语言模型/Token 量化 · 零样本}{
+  \draw[branch,\tone] (43,\startY) .. controls (48,\startY) and (45,\rowY) .. (51,\rowY) -- (64.3,\rowY);
+  \begin{scope}[shift={(0,\rowY)}]
+    \node[font=\fontsize{6.6}{8}\selectfont\bfseries,text=\tone] at (56.5,-2.35) {\route};
+    \path[fill=Cool,draw=Rule,line width=.35pt,rounded corners=2.5pt] (65,-5.6) rectangle (143.9,5.6);
+    \fill[\tone,rounded corners=1.8pt] (65,-5.6) rectangle (66.4,5.6);
+    \node[anchor=west,Navy,font=\fontsize{8.2}{9}\selectfont\bfseries] at (68.1,-1.65) {\model};
+    \node[anchor=west,Muted,font=\fontsize{6}{7}\selectfont] at (68.1,1.95) {\venue\ 2024};
+    \node[anchor=west,Ink,font=\fontsize{6.8}{8}\selectfont] at (83.25,0) {\summary};
+    \node[fill=\tint,minimum width=22mm,minimum height=5.6mm,rounded corners=7pt,
+          text=Navy,font=\fontsize{6.2}{7}\selectfont\bfseries] at (131.4,0) {\badge};
+  \end{scope}
+}
+\end{tikzpicture}\par
+\nointerlineskip\vskip 3mm
+\begin{tikzpicture}[x=1mm,y=-1mm,every node/.style={inner sep=0pt}]
+\foreach \leftX/\bg/\edge/\fg/\subfg/\stage/\training in {
+  0.1/Cool/Muted/Navy/Muted/传统时序模型/单数据集从头训练,
+  50.5/PaleBlue/Slate/Navy/Slate/PatchTST（转折点）/单源预训练 + 跨数据集微调,
+  100.9/Navy/Navy/white/PaleBlue/时序基础模型（TSFM）/多领域预训练 + 零样本预测}{
+  \begin{scope}[shift={(\leftX,0)}]
+    \path[fill=\bg,draw=\edge,line width=.4pt,rounded corners=2.5pt] (0,0) rectangle (43,10);
+    \node[text=\fg,font=\fontsize{8}{9}\selectfont\bfseries] at (21.5,3.1) {\stage};
+    \node[text=\subfg,font=\fontsize{6.9}{8}\selectfont] at (21.5,7.05) {\training};
+  \end{scope}
+}
+\foreach \pos in {44.4,94.8}
+  \draw[Amber,line width=1.65pt,-{Stealth[length=2.6mm,width=3.1mm]}] (\pos,5) -- ++(4.8,0);
+\end{tikzpicture}
+\note{电力数据里学到的规律，能用来预测气象吗？TS2Vec 和 TS-TCC 用对比学习提取表征。PatchTST 则把每段长度为 $P$ 的波形映射为一个向量，遮住部分片段，再让编码器补全它们。各通道共享参数，所以变量数 $C$ 改变时仍能复用编码器。迁移到气象数据后，还要训练新的预测头。
+\par 右边四条线概括了四种技术选择。MOMENT 把掩码重建扩展到多领域的 Time Series Pile。TimesFM 用解码器逐段预测未来。Moirai 用不同长度的片段适配采样频率，再用跨变量注意力学习变量间的关系。Chronos 将单个数值缩放、量化为词表索引，用语言模型做概率预测。回到开头的问题，TimesFM 和 Chronos 都可以在新数据上直接做零样本预测。
+\par 论文见 PatchTST §4.2、
+\href{https://proceedings.mlr.press/v235/goswami24a.html}{MOMENT}、
+\href{https://proceedings.mlr.press/v235/das24c.html}{TimesFM}、
+\href{https://proceedings.mlr.press/v235/woo24a.html}{Moirai} 和
+\href{https://www.amazon.science/publications/chronos-learning-the-language-of-time-series}{Chronos}。}
+\end{frame}
+
+\begin{frame}{总结、局限与后续研究}
+\lead{PatchTST 把设计重点放在输入表示与训练方式上，用标准 Transformer Encoder 做长程预测。}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.322\textwidth}
+\panel{36mm}{核心贡献}{%
+Patching 让局部波形进入 token，CI 让每个变量独立建模并共享权重。
+Masked Patch Modeling 进一步验证了预训练表征可用于预测和迁移。}
+\end{column}
+\begin{column}{.322\textwidth}
+\panel{36mm}{局限与开放问题}{%
+CI 无法显式利用跨变量关系。固定 $P$ 对多尺度变化和突变的适应能力仍待检验。
+预训练及迁移验证的规模也有限。}
+\end{column}
+\begin{column}{.322\textwidth}
+\panel{36mm}{后续研究与基础模型}{%
+面对新领域，何时可以直接做零样本预测，何时仍需微调？采样频率改变时，怎样选择片段尺度，又该让哪些变量交换信息？}
+\end{column}
+\end{columns}
+\vspace{3mm}
+\callout{\textbf{A Time Series is Worth 64 Words}\enspace 512 个历史点可以用 64 个 Patch 表示，让 Transformer 在较低的 Attention 开销下看得更远。}
+% \evidence{论文 §5。后续工作参见
+% \href{https://arxiv.org/abs/2310.06625}{Liu 等，iTransformer}、
+% \href{https://proceedings.mlr.press/v235/das24c.html}{Das 等，TimesFM}、
+% \href{https://proceedings.mlr.press/v235/woo24a.html}{Woo 等，Moirai}、
+% \href{https://arxiv.org/abs/2403.07815}{Ansari 等，Chronos}。}
+\end{frame}
+
+\end{document}

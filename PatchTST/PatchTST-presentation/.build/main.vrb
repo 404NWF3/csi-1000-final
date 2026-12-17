@@ -1,0 +1,45 @@
+\frametitle{核心代码（四）· 权重迁移与微调（patchtst\_finetune.py）}
+\trainingflow{PatchTST\_self\_supervised/patchtst\_finetune.py}{.pth}{transfer\_weights}{PredictionHead}
+\vspace{.3mm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.477\textwidth}
+\tagline{换成预测头，选择一种训练方式}
+\begin{lstlisting}[style=patchpython]
+model = get_model(dls.vars, args,
+                  head_type='prediction')
+model = transfer_weights(
+    args.pretrained_model, model)
+cbs = [RevInCB(dls.vars, denorm=True),
+       PatchCB(patch_len=12, stride=12), ...]
+n_epochs = args.n_epochs_finetune
+learn.linear_probe(n_epochs, base_lr=lr)
+# or
+learn.fine_tune(n_epochs, base_lr=lr,
+                freeze_epochs=10)
+\end{lstlisting}
+\end{column}
+\begin{column}{.502\textwidth}
+\tagline{筛选权重与分阶段训练\quad\texttt{src/learner.py}}
+\begin{lstlisting}[style=patchpython]
+for name, param in model.state_dict().items():
+    if exclude_head and 'head' in name: continue
+    if name in new_state_dict:
+        input_param = new_state_dict[name]
+        if input_param.shape == param.shape:
+            param.copy_(input_param)
+# fine_tune()
+self.freeze()
+self.fit_one_cycle(freeze_epochs, lr_max=base_lr)
+self.unfreeze()
+self.fit_one_cycle(n_epochs, lr_max=base_lr/2)
+\end{lstlisting}
+\end{column}
+\end{columns}
+\vspace{.7mm}
+\fontsize{8.5}{10.5}\selectfont
+\entry{为什么能跨数据集？}{默认 \texttt{exclude\_head=True} 跳过重建头。\texttt{shared\_embedding=True} 使共享投影与编码器的权重形状独立于 $C$。配置匹配时，Electricity（321 通道）的权重可用于 Weather（21）或 ETT（7）。}
+\vspace{.7mm}
+\callout[warmcallout]{\fontsize{8.5}{10.5}\selectfont
+\textbf{为什么先冻结？}\enspace 线性探测只训练预测头。微调先冻结编码器 10 轮，避免新预测头的初始梯度扰动预训练表征，再解冻全网，将峰值学习率减半。}
+\note{先看右栏，默认跳过名称中含 head 的参数，其余参数也要同名且形状一致。换数据集可以改变通道数，但改变片段长度会影响输入投影。左栏是两个独立入口，线性探测始终冻结主干，微调才会解冻。预测时恢复原始量纲。
+\par 据 \texttt{patchtst\_finetune.py} 与 \texttt{src/learner.py} 节选。两种入口共用的训练器初始化、日志与调度参数已省略，轮数简写为 \texttt{n\_epochs}。}

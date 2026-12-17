@@ -1,0 +1,17 @@
+{
+  "start": "2024-11-08",
+  "end": "2024-12-31",
+  "metrics": {
+    "annualized_return": -0.017470319025453103,
+    "annualized_sharpe": -0.08084430920262459,
+    "annualized_volatility": 0.21609831536399515,
+    "max_drawdown": -0.0706101208481662,
+    "annualized_excess_return": 0.40734950289085087,
+    "annualized_excess_volatility": 0.2462248206876973,
+    "information_ratio": 1.6543803413203346,
+    "ic": 0.09938616805490907,
+    "icir": 0.7267283757233491,
+    "rank_ic": 0.12535169441403898
+  },
+  "protocol": "stock_bt_v1 · 000852.SH · vwap T+1 · 标签5日 · 持有1日 · 单边0.00050 · top10% · 年化242"
+}

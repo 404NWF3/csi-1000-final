@@ -1,0 +1,181 @@
+% !TEX program = xelatex
+% Nie et al. (ICLR 2023), Section 3.1, Figure 1; PyTorch Conv2d.
+% https://arxiv.org/abs/2211.14730v2
+% https://docs.pytorch.org/docs/main/generated/torch.nn.modules.conv.Conv2d.html
+\documentclass[tikz,border=1mm]{standalone}
+\usepackage[UTF8,fontset=none,scheme=plain]{ctex}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta}
+\setsansfont{Helvetica Neue}
+\setCJKmainfont[BoldFont={Hiragino Sans GB W6}]{Hiragino Sans GB W3}
+\setCJKsansfont[BoldFont={Hiragino Sans GB W6}]{Hiragino Sans GB W3}
+
+\definecolor{Navy}{HTML}{1B365D}
+\definecolor{Slate}{HTML}{306789}
+\definecolor{Rust}{HTML}{98451C}
+\definecolor{Ink}{HTML}{223146}
+\definecolor{Muted}{HTML}{4F6176}
+\definecolor{Rule}{HTML}{C7D3DD}
+\definecolor{PaleBlue}{HTML}{EAF2F7}
+\definecolor{PaleOrange}{HTML}{FDF0E6}
+\definecolor{RedPlane}{HTML}{A1433A}
+\definecolor{GreenPlane}{HTML}{327154}
+\definecolor{BluePlane}{HTML}{315F9C}
+
+% Keep the original RGB drawing and its green-channel input in sync.
+\newcommand{\imagecolor}[4]{%
+  \definecolor{pixel#1}{RGB}{#2,#3,#4}%
+  \expandafter\def\csname green#1\endcsname{#3}}
+\imagecolor{S}{194}{221}{235}
+\imagecolor{T}{179}{77}{49}
+\imagecolor{W}{247}{219}{163}
+\imagecolor{N}{75}{142}{180}
+\imagecolor{D}{70}{66}{73}
+\imagecolor{G}{100}{155}{108}
+\newcommand{\greenat}[2]{\csname pixel-\number\numexpr#1\relax-\number\numexpr#2\relax\endcsname}
+
+\begin{document}
+\begin{tikzpicture}[
+  x=1mm,y=-1mm,
+  every node/.style={inner sep=0pt,outer sep=0pt,text=Ink,
+    font=\sffamily\fontsize{8.4}{10}\selectfont},
+  title/.style={anchor=west,text=Navy,font=\sffamily\fontsize{11.3}{13}\selectfont\bfseries},
+  label/.style={text=Navy,font=\sffamily\fontsize{8.7}{10.3}\selectfont\bfseries},
+  caption/.style={text=Muted,font=\sffamily\fontsize{7.7}{9}\selectfont},
+  flow/.style={draw=Muted,line width=.55pt,-{Stealth[length=1.4mm,width=1.05mm]}},
+  stride arrow/.style={draw=Rust,line width=.65pt,-{Stealth[length=1.25mm,width=.95mm]}},
+  first window/.style={draw=Slate,line width=.9pt},
+  next window/.style={draw=Rust,line width=.85pt,dash pattern=on 1.5pt off .8pt},
+  token/.style={minimum width=13.2mm,minimum height=4.6mm,rounded corners=.5mm,line width=.5pt},
+  module/.style={draw=Slate,fill=PaleBlue,rounded corners=.6mm,line width=.5pt,minimum height=4.8mm}
+]
+\path[use as bounding box] (0,0) rectangle (144,70);
+\draw[Rule,line width=.55pt] (71.8,.2) -- (71.8,70);
+
+\node[title] at (0,2.6) {PatchTST};
+\node[caption,anchor=west] at (20.5,2.8) {Patching\enspace 沿气温序列取片段};
+\node[title] at (75,2.6) {CNN};
+\node[caption,anchor=west] at (98,2.8) {逐通道示例，同一核沿高、宽滑动};
+
+% The three labels occupy the same positions in the two panels.
+\newcommand{\setting}[4]{%
+  \node[caption,text=#4] at (#1,8.9) {#2};
+  \node[text=#4] at (#1,14) {#3};}
+\setting{10.1}{输入范围}{$L=9$ 个时点}{Ink}
+\setting{34.3}{窗口大小}{$P=3$ 个时点}{Slate}
+\setting{58.2}{滑动步长}{$S=2$ 个时点}{Rust}
+\setting{85.1}{输入尺寸（像素）}{$H\times W=9\times9$}{Ink}
+\setting{109.3}{核大小 kernel size}{$3\times3$ 像素}{Slate}
+\setting{133.1}{步长 stride}{纵、横各 $2$ 像素}{Rust}
+
+% The two windows on the left start at observations 1 and 3.
+\begin{scope}[shift={(2.3,0)}]
+  \foreach \i/\value in {0/18,1/19,2/21,3/19,4/18,5/17,6/19,7/20,8/21}{
+    \draw[Rule,fill=white,line width=.45pt] ({7*\i},23.7) rectangle ++(7,6.5);
+    \node at ({7*\i+3.5},26.95) {\value};
+  }
+  \draw[first window] (0,23.25) rectangle (21,30.4);
+  \draw[next window] (14,23.7) rectangle (35,30.9);
+  \draw[Rust,line width=.45pt] (0,22.3) -- (0,20.1);
+  \draw[Rust,line width=.45pt] (14,22.3) -- (14,20.1);
+  \draw[stride arrow] (0,20.3) -- (14,20.3);
+  \node[caption,anchor=west,text=Rust] at (17,20.3) {起点右移 $2$ 个时点};
+  \draw[flow] (10.5,30.9) -- (10.5,33.9);
+  \draw[flow] (24.5,31.4) -- (24.5,33.9);
+  \node[token,draw=Slate,fill=PaleBlue] at (10.5,36.7) {token 1};
+  \node[token,draw=Rust,fill=PaleOrange] at (24.5,36.7) {token 2};
+  \node[text=Muted] at (34.2,36.7) {$\cdots$};
+  \node[caption,anchor=west] at (38,36.7) {各片段复用投影 $W_p$};
+\end{scope}
+
+% Right: a 9 x 9 RGB image. Both 3 x 3 boxes lie on the stride-2 sampling grid.
+\begin{scope}[shift={(75,19.1)},x=2.1mm,y=-2.1mm]
+  \foreach \pixelrow [count=\iy from 0] in {%
+    {S,S,S,S,S,S,S,S,S},{S,S,S,S,T,S,S,S,S},{S,S,S,T,T,T,S,S,S},%
+    {S,S,T,T,T,T,T,S,S},{S,T,T,T,T,T,T,T,S},{S,S,W,W,W,W,W,S,S},%
+    {S,S,W,N,W,D,W,S,S},{G,G,W,W,W,D,W,G,G},{G,G,G,G,G,G,G,G,G}%
+  }{
+    \foreach \tone [count=\ix from 0] in \pixelrow {
+      \fill[pixel\tone] (\ix,\iy) rectangle ++(1,1);
+      \expandafter\xdef\csname pixel-\iy-\ix\endcsname{\csname green\tone\endcsname}
+    }
+  }
+  \foreach \p in {1,...,8}{
+    \draw[white,opacity=.42,line width=.22pt] (\p,0) -- (\p,9);
+    \draw[white,opacity=.42,line width=.22pt] (0,\p) -- (9,\p);
+  }
+  \draw[Muted,line width=.38pt] (0,0) rectangle (9,9);
+  \draw[white,line width=1.6pt] (0,2) rectangle (3,5);
+  \draw[white,line width=1.6pt] (2,2) rectangle (5,5);
+  \draw[first window] (0,2) rectangle (3,5);
+  \draw[next window] (2,2) rectangle (5,5);
+  \draw[stride arrow] (0,1.45) -- (2,1.45);
+\end{scope}
+
+\draw[flow] (95.5,29.3) -- (100.4,29.3);
+\node[caption] at (108.4,20.4) {卷积核 $K$};
+\filldraw[fill=PaleBlue,draw=Slate,line width=.5pt] (102.7,23.4) rectangle (114.1,34.8);
+\foreach \i in {1,2}{
+  \draw[Slate,line width=.4pt] ({102.7+3.8*\i},23.4) -- ++(0,11.4);
+  \draw[Slate,line width=.4pt] (102.7,{23.4+3.8*\i}) -- ++(11.4,0);
+}
+\foreach \cy in {25.3,29.1,32.9}
+  \foreach \cx/\weight in {104.6/{-1},108.4/0,112.2/1}
+    \node[font=\sffamily\fontsize{6.8}{7.8}\selectfont] at (\cx,\cy) {$\weight$};
+\draw[flow] (115.4,29.3) -- (123.3,29.3);
+
+% K has three identical rows (-1,0,1). Display |K * G| for the green
+% channel only. The other two branches use the very same K on R and B.
+\def\peakresponse{1}
+\foreach \iy in {0,...,3}
+  \foreach \ix in {0,...,3}{
+    \pgfmathtruncatemacro{\response}{abs(
+        \greenat{2*\iy}{2*\ix+2}+\greenat{2*\iy+1}{2*\ix+2}+\greenat{2*\iy+2}{2*\ix+2}
+       -\greenat{2*\iy}{2*\ix}-\greenat{2*\iy+1}{2*\ix}-\greenat{2*\iy+2}{2*\ix})}
+    \expandafter\xdef\csname response-\iy-\ix\endcsname{\response}
+    \ifnum\response>\peakresponse\relax\xdef\peakresponse{\response}\fi
+  }
+\node[caption] at (133.5,19.1) {G 特征图 $4\times4$};
+\begin{scope}[shift={(125.5,21.6)},x=4mm,y=-4mm]
+  \foreach \iy in {0,...,3}
+    \foreach \ix in {0,...,3}{
+      \pgfmathtruncatemacro{\brightness}{round(100*(\csname response-\iy-\ix\endcsname/\peakresponse))}
+      \fill[white!\brightness!Ink] (\ix,\iy) rectangle ++(1,1);
+    }
+  \foreach \p in {1,2,3}{
+    \draw[Rule,opacity=.55,line width=.22pt] (\p,0) -- (\p,4);
+    \draw[Rule,opacity=.55,line width=.22pt] (0,\p) -- (4,\p);
+  }
+  \draw[Muted,line width=.38pt] (0,0) rectangle (4,4);
+  \draw[white,line width=1.5pt] (0,1) rectangle (2,2);
+  \draw[first window] (0,1) rectangle (1,2);
+  \draw[next window] (1,1) rectangle (2,2);
+\end{scope}
+
+\foreach \xstart/\xend in {0/68.8,75/144}
+  \draw[Rule,line width=.5pt] (\xstart,41.7) -- (\xend,41.7);
+
+% These diagrams describe independent forward paths; matching labels denote
+% parameter sharing. No data edge joins either model to the other panel.
+\node[label,anchor=west] at (0,45.7) {通道独立\enspace Channel Independence};
+\node[label,anchor=west] at (75,45.7) {逐通道卷积（depthwise）};
+\node[caption,anchor=west] at (113.5,45.8) {本例三路共用核 $K$};
+
+\foreach \cy/\channel in {52.6/气温,60.4/湿度}{
+  \node[anchor=west] at (0,\cy) {\channel\ tokens};
+  \draw[flow] (16.7,\cy) -- (21.4,\cy);
+  \node[module,minimum width=25.7mm] at (34.8,\cy) {Transformer $\theta$};
+  \draw[flow] (48.1,\cy) -- (53.3,\cy);
+  \node[anchor=west] at (54.6,\cy) {\channel 预测};
+}
+\foreach \cy/\ch/\ink in {50.8/R/RedPlane,56.2/G/GreenPlane,61.6/B/BluePlane}{
+  \node[anchor=west,text=\ink] at (75,\cy) {\ch\ 图层};
+  \draw[flow] (87,\cy) -- (96,\cy);
+  \node[module,minimum width=13.5mm,minimum height=4.2mm] at (103.2,\cy) {$K$};
+  \draw[flow] (110.4,\cy) -- (121,\cy);
+  \node[anchor=west,text=\ink] at (122.4,\cy) {\ch\ 特征图};
+}
+\node[caption,anchor=west] at (0,68.3) {两路共用 $W_p$ 和 $\theta$，注意力只在各自通道内计算。};
+\node[caption,anchor=west] at (75,68.3) {普通卷积会混合 RGB。逐通道卷积的核也可各不相同。};
+\end{tikzpicture}
+\end{document}
